@@ -1,3 +1,4 @@
+import 'package:event_zone/core/colors.dart';
 import 'package:flutter/material.dart';
 
 class LandingPageScreen extends StatefulWidget {
@@ -54,7 +55,7 @@ class _LandingPageScreenState extends State<LandingPageScreen> {
                                   ),
                                 ),
                             backgroundColor: WidgetStateProperty.all(
-                              const Color(0xFF71C9F8),
+                              AppColors.button,
                             ),
                           ),
                           child: Text(
@@ -80,7 +81,7 @@ class _LandingPageScreenState extends State<LandingPageScreen> {
                                   ),
                                 ),
                             backgroundColor: WidgetStateProperty.all(
-                              const Color(0xFF71C9F8),
+                              AppColors.button,
                             ),
                           ),
                           child: Text(
