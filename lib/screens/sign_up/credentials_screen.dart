@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:event_zone/core/colors.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -48,6 +51,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    late int? rol = emailController.text.isEmpty
+        ? 0
+        : emailController.text.contains("alumno")
+        ? 1
+        : 2;
+
     return Scaffold(
       appBar: AppBar(title: Text(''), backgroundColor: AppColors.primary),
       body: SafeArea(
@@ -66,7 +75,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
             SizedBox(height: 5),
 
             Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.only(
+                left: 16.0,
+                right: 16.0,
+                top: 16.0,
+                bottom: 5.0,
+              ),
               child: TextField(
                 controller: emailController,
                 decoration: InputDecoration(
@@ -78,6 +92,38 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 focusNode: emailFocusNode,
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.only(left: 16.0, bottom: 8.0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Visibility(
+                  visible: rol != 0, // Solo visible si rol es 1 o 2
+                  child: Text(
+                    rol == 1
+                        ? 'Correo asociado a cuenta de Estudiante'
+                        : 'Correo asociado a cuenta de Organizador',
+                    style: TextStyle(fontSize: 10),
+                  ),
+                ),
+              ),
+            ),
+
+            /*Row(
+              children: [
+                Row(
+                  children: [
+                    Radio<int>(value: 1, groupValue: rol, onChanged: null),
+                    Text("Alumno"),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Radio<int>(value: 2, groupValue: rol, onChanged: null),
+                    Text("Organizador"),
+                  ],
+                ),
+              ],
+            ),*/
             Visibility(
               visible: formatEmailError,
               child: Text(
@@ -159,7 +205,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () {
-                    //enviarToken(email);
                     setState(() {
                       emailError = emailController.text.isEmpty;
                       passwordError = passwordController.text.isEmpty;
@@ -170,7 +215,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     });
 
                     final camposValidos =
-                        !emailError && !passwordError && !verifPasswordError;
+                        !emailError &&
+                        !passwordError &&
+                        !verifPasswordError &&
+                        !formatEmailError;
 
                     if (camposValidos) {
                       /*registrarUsuario(
@@ -181,6 +229,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         aMController.text,
                         contraAlumnoController.text,
                       );*/
+                      String email = emailController.text;
+                      enviarToken(email);
+
                       Navigator.pushNamed(
                         context,
                         '/token',
@@ -223,4 +274,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
 bool esCorreoValido(String email) {
   final regex = RegExp(r'^[a-z0-9._%+-]+@(alumno\.)?ipn\.mx$');
   return regex.hasMatch(email);
+}
+
+Future<void> enviarToken(String correo) async {
+  final url = Uri.parse('http://10.0.2.2:5000/enviar_token');
+  final response = await http.post(
+    url,
+    headers: {'Content-Type': 'application/json'},
+    body: jsonEncode({'correo': correo}),
+  );
 }

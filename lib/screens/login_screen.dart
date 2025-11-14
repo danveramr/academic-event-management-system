@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:event_zone/core/colors.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -9,16 +13,59 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
 
   bool _obscureText = true;
+
+  String credentialsError = '';
 
   @override
   void dispose() {
     emailController.dispose();
     passwordController.dispose();
     super.dispose();
+  }
+
+  Future<Map<String, dynamic>> loginUsuario(
+    String correo,
+    String contrasena,
+  ) async {
+    final response = await http.post(
+      Uri.parse('http://10.0.2.2:5000/login'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'correo': correo, 'contrasena': contrasena}),
+    );
+
+    if (response.statusCode == 200) {
+      // Verifica que la respuesta sí sea JSON
+      if (response.headers['content-type'] != null &&
+          response.headers['content-type']!.contains('application/json')) {
+        final data = jsonDecode(response.body);
+
+        /*SharedPreferences prefs = await SharedPreferences.getInstance();
+        await prefs.setString('token', data['token']);
+        await prefs.setString('rol', data['rol']);*/
+
+        return {'success': true, 'rol': data['rol']};
+      } else {
+        return {
+          'success': false,
+          'mensaje': 'Respuesta no válida del servidor',
+        };
+      }
+    } else {
+      // Manejar error: intenta decodificar si es JSON, o devuelve mensaje por defecto
+      try {
+        final data = jsonDecode(response.body);
+        return {'success': false, 'mensaje': data['mensaje']};
+      } catch (e) {
+        return {
+          'success': false,
+          'mensaje': 'Error en el servidor: ${response.statusCode}',
+        };
+      }
+    }
   }
 
   @override
@@ -89,13 +136,47 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Text('¿Olvidaste tu contraseña?'),
               ),
             ),
+            Visibility(
+              visible: credentialsError.isNotEmpty,
+              child: Center(
+                child: Text(
+                  'Correo o contraseña no válidos',
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushNamed(context, '/home');
+                  onPressed: () async {
+                    String correo = emailController.text.trim();
+                    String contrasena = passwordController.text.trim();
+
+                    final resultado = await loginUsuario(correo, contrasena);
+
+                    if (resultado['success']) {
+                      if (resultado['rol'] == 3) {
+                        Navigator.pushNamed(context, '/adminModule');
+                      } else if (resultado['rol'] == 1) {
+                        Navigator.pushNamed(
+                          context,
+                          '/studentModule',
+                          arguments: {
+                            'correo': correo,
+                            'selectedIndex':
+                                1, // puedes cambiar este valor si quieres que arranque en otro tab
+                          },
+                        );
+                      } else {
+                        Navigator.pushNamed(context, '/organizerModule');
+                      }
+                    } else {
+                      setState(() {
+                        credentialsError = resultado['mensaje'];
+                      });
+                    }
                   },
                   style: ButtonStyle(
                     shape: WidgetStateProperty.all<RoundedRectangleBorder>(

@@ -1,4 +1,6 @@
-import 'package:event_zone/screens/home_screen.dart';
+import 'package:event_zone/screens/modules/admin.dart';
+import 'package:event_zone/screens/modules/organizer.dart';
+import 'package:event_zone/screens/modules/student.dart';
 import 'package:event_zone/screens/login_screen.dart';
 import 'package:event_zone/screens/onboarding_page_screen.dart';
 import 'package:event_zone/screens/landing_page_screen.dart';
@@ -38,9 +40,17 @@ class App extends StatelessWidget {
           //final args = settings.arguments as Map<String, dynamic>;
           return MaterialPageRoute(builder: (context) => SignUpScreen());
         }
-        if (settings.name == '/home') {
+        if (settings.name == '/studentModule') {
           //final args = settings.arguments as Map<String, dynamic>;
-          return MaterialPageRoute(builder: (context) => HomeScreen());
+          return MaterialPageRoute(builder: (context) => StudentModule());
+        }
+        if (settings.name == '/organizerModule') {
+          //final args = settings.arguments as Map<String, dynamic>;
+          return MaterialPageRoute(builder: (context) => OrganizerModule());
+        }
+        if (settings.name == '/adminModule') {
+          //final args = settings.arguments as Map<String, dynamic>;
+          return MaterialPageRoute(builder: (context) => AdminModule());
         }
         if (settings.name == '/token') {
           final args = settings.arguments as Map<String, dynamic>;

@@ -1,5 +1,6 @@
 import 'package:event_zone/core/colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
@@ -21,23 +22,82 @@ class _UserDataScreen extends State<UserDataScreen> {
   final apellidoMaternoController = TextEditingController();
   final apellidoPaternoController = TextEditingController();
 
+  bool nameError = false;
+  bool apellidoPError = false;
+  bool apellidoMError = false;
+  bool allFieldsCompletedError = false;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(''), backgroundColor: AppColors.primary),
       body: Column(
         children: [
-          TextField(
-            controller: nameController,
-            decoration: InputDecoration(labelText: 'Nombre'),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: TextField(
+              controller: nameController,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s]')),
+              ],
+              textCapitalization: TextCapitalization.words,
+
+              decoration: InputDecoration(
+                labelText: 'Nombre(s)',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                prefixIcon: nameError
+                    ? Icon(Icons.warning, color: Colors.red)
+                    : null,
+              ),
+            ),
           ),
-          TextField(
-            controller: apellidoPaternoController,
-            decoration: InputDecoration(labelText: 'Apellido Paterno'),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: TextField(
+              controller: apellidoPaternoController,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s]')),
+              ],
+              textCapitalization: TextCapitalization.words,
+
+              decoration: InputDecoration(
+                labelText: 'Apellido Paterno',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                prefixIcon: apellidoPError
+                    ? Icon(Icons.warning, color: Colors.red)
+                    : null,
+              ),
+            ),
           ),
-          TextField(
-            controller: apellidoMaternoController,
-            decoration: InputDecoration(labelText: 'Apellido Materno'),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: TextField(
+              controller: apellidoMaternoController,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s]')),
+              ],
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: 'Apellido Materno',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                prefixIcon: apellidoMError
+                    ? Icon(Icons.warning, color: Colors.red)
+                    : null,
+              ),
+            ),
+          ),
+          Visibility(
+            visible: allFieldsCompletedError,
+            child: Text(
+              'Por favor llene todos los campos',
+              style: TextStyle(color: Colors.red),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(16.0),
@@ -45,17 +105,34 @@ class _UserDataScreen extends State<UserDataScreen> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  String nombre = nameController.text.trim();
-                  String apellidoP = apellidoPaternoController.text.trim();
-                  String apellidoM = apellidoMaternoController.text.trim();
-                  registrarUsuario(
-                    widget.email,
-                    nombre,
-                    apellidoP,
-                    apellidoM,
-                    widget.contrasena,
-                  );
-                  Navigator.pushNamed(context, '/home');
+                  setState(() {
+                    nameError = nameController.text.isEmpty;
+                    apellidoPError = apellidoPaternoController.text.isEmpty;
+                    apellidoMError = apellidoMaternoController.text.isEmpty;
+                  });
+
+                  final validFields =
+                      !nameError && !apellidoPError && !apellidoMError;
+
+                  if (validFields) {
+                    String nombre = nameController.text.trim();
+                    String apellidoP = apellidoPaternoController.text.trim();
+                    String apellidoM = apellidoMaternoController.text.trim();
+
+                    int rol = widget.email.contains("alumno") ? 1 : 2;
+
+                    registrarUsuario(
+                      widget.email,
+                      nombre,
+                      apellidoP,
+                      apellidoM,
+                      widget.contrasena,
+                      rol,
+                    );
+                    Navigator.pushNamed(context, '/home');
+                  } else {
+                    allFieldsCompletedError = true;
+                  }
                 },
 
                 style: ButtonStyle(
@@ -83,6 +160,7 @@ Future<void> registrarUsuario(
   String apellidoP,
   String apellidoM,
   String contrasena,
+  int rol,
 ) async {
   final url = Uri.parse('http://10.0.2.2:5000/registrar_usuario');
 
@@ -96,6 +174,7 @@ Future<void> registrarUsuario(
       'apellidoP': apellidoP,
       'apellidoM': apellidoM,
       'contrasena': contrasena,
+      'rol': rol,
     }),
   );
 }
