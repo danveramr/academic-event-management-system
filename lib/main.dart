@@ -1,7 +1,10 @@
 import 'package:event_zone/screens/modules/admin.dart';
 import 'package:event_zone/screens/modules/organizer.dart';
-import 'package:event_zone/screens/modules/student.dart';
+import 'package:event_zone/screens/modules/student/student.dart';
 import 'package:event_zone/screens/login_screen.dart';
+import 'package:event_zone/screens/modules/student/student_config_screen.dart';
+import 'package:event_zone/screens/modules/student/student_events_screen.dart';
+import 'package:event_zone/screens/modules/student/student_profile_screen.dart';
 import 'package:event_zone/screens/onboarding_page_screen.dart';
 import 'package:event_zone/screens/landing_page_screen.dart';
 import 'package:event_zone/screens/sign_up/credentials_screen.dart';
@@ -40,10 +43,7 @@ class App extends StatelessWidget {
           //final args = settings.arguments as Map<String, dynamic>;
           return MaterialPageRoute(builder: (context) => SignUpScreen());
         }
-        if (settings.name == '/studentModule') {
-          //final args = settings.arguments as Map<String, dynamic>;
-          return MaterialPageRoute(builder: (context) => StudentModule());
-        }
+
         if (settings.name == '/organizerModule') {
           //final args = settings.arguments as Map<String, dynamic>;
           return MaterialPageRoute(builder: (context) => OrganizerModule());
@@ -70,13 +70,33 @@ class App extends StatelessWidget {
             ),
           );
         }
+
+        //Rutas StudentModule
+
+        if (settings.name == '/studentModule') {
+          //final args = settings.arguments as Map<String, dynamic>;
+          return MaterialPageRoute(builder: (context) => StudentModule());
+        }
+
+        if (settings.name == '/studentEvents') {
+          return MaterialPageRoute(builder: (context) => StudentEvents());
+        }
+
+        if (settings.name == '/studentProfile') {
+          return MaterialPageRoute(builder: (context) => StudentProfile());
+        }
+
+        if (settings.name == '/studentConfig') {
+          return MaterialPageRoute(builder: (context) => StudentConfig());
+        }
+
         return MaterialPageRoute(
           builder: (_) => Scaffold(
             body: Center(child: Text("Ruta no encontrada: ${settings.name}")),
           ),
         );
       },
-      home: const OnBoardingPage(),
+      home: const StudentModule(),
     );
   }
 }
