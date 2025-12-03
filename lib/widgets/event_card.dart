@@ -1,3 +1,4 @@
+import 'package:event_zone/core/colors.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'dart:math';
@@ -7,6 +8,7 @@ class EventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    String nameEvent = 'Nombre creativo';
     String description =
         'Descripcion un poco larga para ver como queda en la interfaz del usuario ya se que podia poner UI pero el chiste es hacer este texto largo';
     DateTime date = DateTime(2025, 11, 26);
@@ -27,20 +29,127 @@ class EventCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(24.0),
       child: Container(
-        width: 400,
-        color: getRandomPresetColor(),
+        width: 800,
+        decoration: BoxDecoration(
+          color: getRandomPresetColor(),
+          borderRadius: BorderRadius.circular(25),
+          border: Border.all(
+            color: Colors.black, // color del contorno
+            width: 2, // grosor del contorno
+          ),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Padding(
               padding: const EdgeInsets.all(16.0),
-              child: Image.asset('assets/images/Logo.png'),
+              child: Container(
+                width: 400,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12), // opcional
+                ),
+
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        nameEvent,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 24,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Image.asset('assets/images/Logo.png'),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: 16.0,
+                        right: 16.0,
+                        bottom: 16.0,
+                      ),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'Descripción del evento: ',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            TextSpan(text: description),
+                          ],
+                        ),
+                        textAlign: TextAlign.justify,
+                      ),
+                    ),
+                    Container(
+                      width: 165,
+                      height: 100,
+                      alignment: Alignment.center,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.calendar_month),
+                              SizedBox(width: 5),
+                              Text('Fecha: $formattedDate'),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              Icon(Icons.timer),
+                              SizedBox(width: 5),
+
+                              Text('Hora: $formattedHour $period'),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              Icon(Icons.place),
+                              SizedBox(width: 5),
+                              Text('Lugar: $place'),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              Icon(Icons.person_2),
+                              SizedBox(width: 5),
+
+                              Text('Organizador: $organizer'),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16.0),
+                      child: ElevatedButton(
+                        onPressed: () => confirmRegister(context, nameEvent),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white, // color de fondo
+                          foregroundColor: Colors.black, // color del texto
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
+                            side: const BorderSide(
+                              color: Colors.black, // color del contorno
+                              width: 2, // grosor del contorno
+                            ),
+                          ),
+                          elevation: 0, // opcional: quita sombra
+                        ),
+                        child: const Text('Registrarse'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            Text('Descripción del evento: $description\n'),
-            Text('Fecha: $formattedDate'),
-            Text('Hora: $formattedHour $period'),
-            Text('Lugar: $place'),
-            Text('Organizador: $organizer'),
           ],
         ),
       ),
@@ -58,4 +167,58 @@ Color getRandomPresetColor() {
     base + random.nextInt(105),
     base + random.nextInt(105),
   );
+}
+
+Future<void> confirmRegister(BuildContext context, String nameEvent) async {
+  // Cerrar el drawer primero para que el diálogo se muestre limpio en el centro
+  final confirmed = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false, // modal: no se cierra tocando fuera
+    builder: (context) {
+      return AlertDialog(
+        title: Row(
+          children: const [
+            Icon(Icons.check_circle_outline, color: Colors.green),
+            SizedBox(width: 8),
+            Text('Confirmación de registro', style: TextStyle(fontSize: 18)),
+          ],
+        ),
+        content: Text.rich(
+          TextSpan(
+            text: 'Estás a punto de registrarte al evento ',
+            children: [
+              TextSpan(
+                text: '"$nameEvent"',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              TextSpan(text: '. Se te añadirá a la lista de asistencia.'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Confirmar'),
+          ),
+        ],
+      );
+    },
+  );
+
+  if (confirmed == true) {
+    // Aquí pones tu lógica de logout: limpiar tokens, cerrar sesión en backend, etc.
+    // Ejemplo: Navigator.pushReplacementNamed(context, '/login');
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Sesión cerrada.')));
+  } else {
+    // Canceló
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Cancelado')));
+  }
 }

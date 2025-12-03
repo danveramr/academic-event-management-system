@@ -1,6 +1,7 @@
 import 'package:event_zone/core/colors.dart';
 import 'package:event_zone/widgets/drawer.dart';
 import 'package:event_zone/widgets/event_card.dart';
+import 'package:event_zone/widgets/searchbar.dart';
 import 'package:flutter/material.dart';
 
 class StudentModule extends StatefulWidget {
@@ -13,68 +14,67 @@ class StudentModule extends StatefulWidget {
 class _StudentModuleState extends State<StudentModule> {
   final int _selectedIndex = 1;
 
-  Future<void> _confirmLogout(BuildContext context) async {
-    // Cerrar el drawer primero para que el diálogo se muestre limpio en el centro
-    Navigator.of(context).pop();
-    print("Sesion cerrada");
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false, // modal: no se cierra tocando fuera
-      builder: (context) {
-        return AlertDialog(
-          title: Row(
-            children: const [
-              Icon(Icons.logout),
-              SizedBox(width: 8),
-              Text('Cerrar sesión'),
-            ],
-          ),
-          content: const Text('¿Estás seguro que quieres cerrar la sesión?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Confirmar'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed == true) {
-      // Aquí pones tu lógica de logout: limpiar tokens, cerrar sesión en backend, etc.
-      // Ejemplo: Navigator.pushReplacementNamed(context, '/login');
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Sesión cerrada.')));
-    } else {
-      // Canceló
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Cancelado')));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('')),
-      body: ListView(
-        children: [
-          Center(
-            child: Text('¡Próximos Eventos!', style: TextStyle(fontSize: 24)),
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        title: const Text('¡Próximos Eventos!'),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            onPressed: () {
+              Navigator.pushNamed(context, '/studentNotifications');
+            },
+            icon: notificationIconWithBadge(),
           ),
-          EventCard(),
-          EventCard(),
-          EventCard(),
-          EventCard(),
         ],
+        backgroundColor: Colors.transparent,
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          image: DecorationImage(
+            image: AssetImage('assets/images/fondoESCOM.jpeg'),
+            fit: BoxFit.cover,
+          ),
+        ),
+        child: ListView(
+          children: [
+            SearchBar2(),
+
+            EventCard(),
+            EventCard(),
+            EventCard(),
+            EventCard(),
+          ],
+        ),
       ),
       drawer: StudentDrawer(),
     );
   }
+}
+
+Widget notificationIconWithBadge() {
+  return Stack(
+    clipBehavior: Clip.none,
+    children: [
+      const Icon(Icons.notifications, size: 26),
+      Positioned(
+        right: -2,
+        top: -2,
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+          child: const Text(
+            '3', // Aquí puedes poner el número o dejarlo vacío para solo el punto
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
 }

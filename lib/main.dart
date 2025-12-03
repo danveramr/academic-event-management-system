@@ -1,19 +1,25 @@
+import 'package:event_zone/providers/theme_provider.dart';
 import 'package:event_zone/screens/modules/admin.dart';
 import 'package:event_zone/screens/modules/organizer.dart';
 import 'package:event_zone/screens/modules/student/student.dart';
 import 'package:event_zone/screens/login_screen.dart';
 import 'package:event_zone/screens/modules/student/student_config_screen.dart';
 import 'package:event_zone/screens/modules/student/student_events_screen.dart';
+import 'package:event_zone/screens/modules/student/student_notifications_screen.dart';
 import 'package:event_zone/screens/modules/student/student_profile_screen.dart';
 import 'package:event_zone/screens/onboarding_page_screen.dart';
 import 'package:event_zone/screens/landing_page_screen.dart';
+import 'package:event_zone/screens/settings_screen.dart';
 import 'package:event_zone/screens/sign_up/credentials_screen.dart';
 import 'package:event_zone/screens/sign_up/token_screen.dart';
 import 'package:event_zone/screens/sign_up/user_data_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
-void main() => runApp(const App());
+void main() {
+  runApp(const App());
+}
 
 //const backgroundImage = 'assets/fullscreen.jpg';
 
@@ -88,6 +94,12 @@ class App extends StatelessWidget {
 
         if (settings.name == '/studentConfig') {
           return MaterialPageRoute(builder: (context) => StudentConfig());
+        }
+
+        if (settings.name == '/studentNotifications') {
+          return MaterialPageRoute(
+            builder: (context) => StudentNotifications(),
+          );
         }
 
         return MaterialPageRoute(

@@ -6,6 +6,10 @@ class Interest extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(interest, textAlign: TextAlign.center);
+    return Text(
+      interest,
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 10),
+    );
   }
 }
