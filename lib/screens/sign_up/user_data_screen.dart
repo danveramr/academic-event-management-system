@@ -129,7 +129,7 @@ class _UserDataScreen extends State<UserDataScreen> {
                       widget.contrasena,
                       rol,
                     );
-                    Navigator.pushNamed(context, '/home');
+                    Navigator.pushNamed(context, '/landingPage');
                   } else {
                     allFieldsCompletedError = true;
                   }

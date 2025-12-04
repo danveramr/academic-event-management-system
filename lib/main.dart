@@ -108,7 +108,7 @@ class App extends StatelessWidget {
           ),
         );
       },
-      home: const StudentModule(),
+      home: const OnBoardingPage(),
     );
   }
 }

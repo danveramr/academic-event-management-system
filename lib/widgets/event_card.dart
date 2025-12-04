@@ -4,17 +4,33 @@ import 'package:intl/intl.dart';
 import 'dart:math';
 
 class EventCard extends StatelessWidget {
-  const EventCard({super.key});
+  final String nameEvent;
+  final String description;
+  final DateTime date;
+  final TimeOfDay hour;
+  final String place;
+  final String organizer;
+  final String image;
+  const EventCard({
+    super.key,
+    required this.nameEvent,
+    required this.description,
+    required this.date,
+    required this.hour,
+    required this.place,
+    required this.organizer,
+    required this.image,
+  });
 
   @override
   Widget build(BuildContext context) {
-    String nameEvent = 'Nombre creativo';
+    /*String nameEvent = 'Nombre creativo';
     String description =
         'Descripcion un poco larga para ver como queda en la interfaz del usuario ya se que podia poner UI pero el chiste es hacer este texto largo';
     DateTime date = DateTime(2025, 11, 26);
     TimeOfDay hour = TimeOfDay(hour: 16, minute: 19);
     String place = 'Auditorio';
-    String organizer = 'Mosso';
+    String organizer = 'Mosso';*/
 
     // FORMATEO DE FECHA
     final formattedDate = DateFormat('dd/MM/yyyy').format(date);
@@ -29,7 +45,6 @@ class EventCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(24.0),
       child: Container(
-        width: 800,
         decoration: BoxDecoration(
           color: getRandomPresetColor(),
           borderRadius: BorderRadius.circular(25),
@@ -39,7 +54,6 @@ class EventCard extends StatelessWidget {
           ),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Padding(
               padding: const EdgeInsets.all(16.0),
@@ -49,6 +63,7 @@ class EventCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12), // opcional
                 ),
+                alignment: Alignment.center,
 
                 child: Column(
                   children: [
@@ -60,6 +75,7 @@ class EventCard extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                           fontSize: 24,
                         ),
+                        textAlign: TextAlign.center,
                       ),
                     ),
                     Padding(
@@ -87,12 +103,9 @@ class EventCard extends StatelessWidget {
                         textAlign: TextAlign.justify,
                       ),
                     ),
-                    Container(
-                      width: 165,
-                      height: 100,
-                      alignment: Alignment.center,
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Row(
                             children: [

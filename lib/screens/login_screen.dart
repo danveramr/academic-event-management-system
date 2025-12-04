@@ -79,10 +79,16 @@ class _LoginScreenState extends State<LoginScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                SizedBox(
-                  width: double.infinity,
-                  height: 200,
-                  child: Image.asset('assets/images/Logo2.png'),
+                InkWell(
+                  onTap: () {
+                    //Quitar esto después
+                    Navigator.pushNamed(context, '/studentModule');
+                  },
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 200,
+                    child: Image.asset('assets/images/Logo2.png'),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(16.0),

@@ -27,6 +27,27 @@ from cryptography.hazmat.primitives import serialization, hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from datetime import timedelta
+
+def format_time(value):
+    if value is None:
+        return None
+
+    # datetime.time
+    if hasattr(value, "strftime"):
+        return value.strftime('%H:%M:%S')
+
+    # datetime.timedelta
+    if isinstance(value, timedelta):
+        total_seconds = int(value.total_seconds())
+        hours = (total_seconds // 3600) % 24
+        minutes = (total_seconds % 3600) // 60
+        seconds = total_seconds % 60
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
+    return str(value)
+
+
 app = Flask(__name__)
 
 # Crear conexión BD
@@ -215,6 +236,44 @@ def login():
     finally:
         cursor.close()
         conn.close()
+
+@app.route('/showEvents', methods=['GET', 'POST'])
+def show_events():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)  # devuelve filas como dict
+        cursor.execute('SELECT id_evento, nombre, imagen, descripcion, categoria, fecha, hora, lugar, id_organizador FROM eventos ORDER BY fecha, hora;')
+        rows = cursor.fetchall()  # lista de dicts
+
+        # rows ya es serializable (si fecha/hora son date/time, conviértelos a str)
+        events = []
+        for r in rows:
+            events.append({
+    'id_evento': r['id_evento'],
+    'nombre': r['nombre'],
+    'imagen': r['imagen'],
+    'descripcion': r['descripcion'],
+    'categoria': r['categoria'],
+    'fecha': r['fecha'].isoformat() if r['fecha'] is not None else None,
+    'hora': format_time(r['hora']),
+    'lugar': r['lugar'],
+    'id_organizador': r['id_organizador'],
+})
+
+
+        return jsonify({'events': events}), 200
+
+    except Exception as e:
+        print(f"Error: {e}")
+        return jsonify({'error': 'Error interno'}), 500
+
+    finally:
+        try:
+            cursor.close()
+            conn.close()
+        except:
+            pass
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)
