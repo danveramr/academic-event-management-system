@@ -1,6 +1,7 @@
 import 'package:event_zone/providers/theme_provider.dart';
+import 'package:event_zone/screens/QR_scanner_screen.dart';
 import 'package:event_zone/screens/modules/admin.dart';
-import 'package:event_zone/screens/modules/organizer.dart';
+import 'package:event_zone/screens/organizer/organizer.dart';
 import 'package:event_zone/screens/modules/student/student.dart';
 import 'package:event_zone/screens/login_screen.dart';
 import 'package:event_zone/screens/modules/student/student_config_screen.dart';
@@ -52,7 +53,7 @@ class App extends StatelessWidget {
 
         if (settings.name == '/organizerModule') {
           //final args = settings.arguments as Map<String, dynamic>;
-          return MaterialPageRoute(builder: (context) => OrganizerModule());
+          return MaterialPageRoute(builder: (context) => OrganizerEvents());
         }
         if (settings.name == '/adminModule') {
           //final args = settings.arguments as Map<String, dynamic>;
@@ -88,6 +89,10 @@ class App extends StatelessWidget {
           return MaterialPageRoute(builder: (context) => StudentEvents());
         }
 
+        if (settings.name == '/organizerEvents') {
+          return MaterialPageRoute(builder: (context) => OrganizerEvents());
+        }
+
         if (settings.name == '/studentProfile') {
           return MaterialPageRoute(builder: (context) => StudentProfile());
         }
@@ -100,6 +105,10 @@ class App extends StatelessWidget {
           return MaterialPageRoute(
             builder: (context) => StudentNotifications(),
           );
+        }
+
+        if (settings.name == '/QR_scanner') {
+          return MaterialPageRoute(builder: (context) => QRScannerView());
         }
 
         return MaterialPageRoute(

@@ -5,6 +5,8 @@ class StudentDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    int rol = 2;
+
     Future<void> _confirmLogout(BuildContext context) async {
       // Cerrar el drawer primero para que el diálogo se muestre limpio en el centro
       Navigator.of(context).pop();
@@ -39,15 +41,15 @@ class StudentDrawer extends StatelessWidget {
 
       if (confirmed == true) {
         // Aquí pones tu lógica de logout: limpiar tokens, cerrar sesión en backend, etc.
-        // Ejemplo: Navigator.pushReplacementNamed(context, '/login');
-        ScaffoldMessenger.of(
+        Navigator.pushNamed(context, '/landingPage');
+        /*ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Sesión cerrada.')));
+        ).showSnackBar(const SnackBar(content: Text('Sesión cerrada.')));*/
       } else {
         // Canceló
-        ScaffoldMessenger.of(
+        /*ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Cancelado')));
+        ).showSnackBar(const SnackBar(content: Text('Cancelado')));*/
       }
     }
 
@@ -62,10 +64,28 @@ class StudentDrawer extends StatelessWidget {
               title: const Text('Inicio'),
               onTap: () => Navigator.pushNamed(context, '/studentModule'),
             ),
+            Visibility(
+              visible: rol == 2,
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.add),
+                    title: const Text('Crear evento'),
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      rol == 1 ? '/studentEvents' : '/organizerEvents',
+                    ),
+                  ),
+                ],
+              ),
+            ),
             ListTile(
               leading: const Icon(Icons.event),
               title: const Text('Mis Eventos'),
-              onTap: () => Navigator.pushNamed(context, '/studentEvents'),
+              onTap: () => Navigator.pushNamed(
+                context,
+                rol == 1 ? '/studentEvents' : '/organizerEvents',
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.person_2),

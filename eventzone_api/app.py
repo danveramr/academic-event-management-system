@@ -249,16 +249,16 @@ def show_events():
         events = []
         for r in rows:
             events.append({
-    'id_evento': r['id_evento'],
-    'nombre': r['nombre'],
-    'imagen': r['imagen'],
-    'descripcion': r['descripcion'],
-    'categoria': r['categoria'],
-    'fecha': r['fecha'].isoformat() if r['fecha'] is not None else None,
-    'hora': format_time(r['hora']),
-    'lugar': r['lugar'],
-    'id_organizador': r['id_organizador'],
-})
+                'id_evento': r['id_evento'],
+                'nombre': r['nombre'],
+                'imagen': r['imagen'],
+                'descripcion': r['descripcion'],
+                'categoria': r['categoria'],
+                'fecha': r['fecha'].isoformat() if r['fecha'] is not None else None,
+                'hora': format_time(r['hora']),
+                'lugar': r['lugar'],
+                'id_organizador': r['id_organizador'],
+            })
 
 
         return jsonify({'events': events}), 200

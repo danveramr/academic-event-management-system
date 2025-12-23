@@ -11,6 +11,9 @@ class EventCard extends StatelessWidget {
   final String place;
   final String organizer;
   final String image;
+
+  final String category;
+
   const EventCard({
     super.key,
     required this.nameEvent,
@@ -20,6 +23,7 @@ class EventCard extends StatelessWidget {
     required this.place,
     required this.organizer,
     required this.image,
+    required this.category,
   });
 
   @override
@@ -135,6 +139,14 @@ class EventCard extends StatelessWidget {
                               SizedBox(width: 5),
 
                               Text('Organizador: $organizer'),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              Icon(Icons.person_2),
+                              SizedBox(width: 5),
+
+                              Text('Categoria: $category'),
                             ],
                           ),
                         ],

@@ -53,12 +53,18 @@ class _StudentModuleState extends State<StudentModule> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      backgroundColor: const Color.fromARGB(255, 173, 203, 228),
+      //extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: const Text('¡Próximos Eventos!'),
         centerTitle: true,
         actions: [
-          IconButton(onPressed: () {}, icon: Icon(Icons.qr_code)),
+          IconButton(
+            onPressed: () {
+              Navigator.pushNamed(context, '/QR_scanner');
+            },
+            icon: Icon(Icons.qr_code),
+          ),
           IconButton(
             onPressed: () {
               Navigator.pushNamed(context, '/studentNotifications');
@@ -106,6 +112,7 @@ class _StudentModuleState extends State<StudentModule> {
                       place: e["lugar"],
                       organizer: e["id_organizador"].toString(),
                       image: e["imagen"] ?? "",
+                      category: e["categoria"],
                     ),
                   ),
                 ],

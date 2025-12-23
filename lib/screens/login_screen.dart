@@ -176,7 +176,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           },
                         );
                       } else {
-                        Navigator.pushNamed(context, '/organizerModule');
+                        Navigator.pushNamed(context, '/studentModule');
                       }
                     } else {
                       setState(() {
