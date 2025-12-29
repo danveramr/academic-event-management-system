@@ -29,6 +29,29 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from datetime import timedelta
 
+from functools import wraps
+
+def token_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        token = None
+
+        if 'Authorization' in request.headers:
+            token = request.headers['Authorization'].split(" ")[1]
+
+        if not token:
+            return jsonify({'mensaje': 'Token faltante'}), 401
+
+        try:
+            data = jwt.decode(token, SECRET_KEY, algorithms=['HS256'])
+            current_user_id = data['usuario_id']
+        except:
+            return jsonify({'mensaje': 'Token inválido'}), 401
+
+        return f(current_user_id, *args, **kwargs)
+    return decorated
+
+
 def format_time(value):
     if value is None:
         return None
@@ -274,6 +297,32 @@ def show_events():
         except:
             pass
 
+@app.route('/infoProfile', methods=['GET'])
+@token_required
+def info_profile(usuario_id):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT nombre, apellidoP, apellidoM 
+            FROM usuarios
+            WHERE id = %s
+        """, (usuario_id,))
+
+        user = cursor.fetchone()
+
+        if not user:
+            return jsonify({'mensaje': 'Usuario no encontrado'}), 404
+
+        return jsonify(user), 200
+
+    except mysql.connector.Error as err:
+        return jsonify({'error': str(err)}), 400
+
+    finally:
+        cursor.close()
+        conn.close()
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)

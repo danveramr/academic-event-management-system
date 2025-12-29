@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'dart:math';
 
-class EventCard extends StatelessWidget {
+class EventCard extends StatefulWidget {
   final String nameEvent;
   final String description;
   final DateTime date;
@@ -11,8 +11,6 @@ class EventCard extends StatelessWidget {
   final String place;
   final String organizer;
   final String image;
-
-  final String category;
 
   const EventCard({
     super.key,
@@ -23,8 +21,14 @@ class EventCard extends StatelessWidget {
     required this.place,
     required this.organizer,
     required this.image,
-    required this.category,
   });
+
+  @override
+  State<EventCard> createState() => _EventCardState();
+}
+
+class _EventCardState extends State<EventCard> {
+  bool viewMore = false;
 
   @override
   Widget build(BuildContext context) {
@@ -37,14 +41,14 @@ class EventCard extends StatelessWidget {
     String organizer = 'Mosso';*/
 
     // FORMATEO DE FECHA
-    final formattedDate = DateFormat('dd/MM/yyyy').format(date);
+    final formattedDate = DateFormat('dd/MM/yyyy').format(widget.date);
 
     // FORMATEO DE HORA (24h)
     final formattedHour =
-        "${hour.hour.toString().padLeft(2, '0')}:${hour.minute.toString().padLeft(2, '0')}";
+        "${widget.hour.hour.toString().padLeft(2, '0')}:${widget.hour.minute.toString().padLeft(2, '0')}";
 
     // AM / PM
-    final period = hour.period == DayPeriod.pm ? "p.m." : "a.m.";
+    final period = widget.hour.period == DayPeriod.pm ? "p.m." : "a.m.";
 
     return Padding(
       padding: const EdgeInsets.all(24.0),
@@ -74,7 +78,7 @@ class EventCard extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                        nameEvent,
+                        widget.nameEvent,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 24,
@@ -84,91 +88,127 @@ class EventCard extends StatelessWidget {
                     ),
                     Padding(
                       padding: const EdgeInsets.all(16.0),
-                      child: Image.asset('assets/images/Logo.png'),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        left: 16.0,
-                        right: 16.0,
-                        bottom: 16.0,
-                      ),
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'Descripción del evento: ',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            TextSpan(text: description),
-                          ],
-                        ),
-                        textAlign: TextAlign.justify,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 16),
                       child: Column(
                         children: [
-                          Row(
-                            children: [
-                              Icon(Icons.calendar_month),
-                              SizedBox(width: 5),
-                              Text('Fecha: $formattedDate'),
-                            ],
+                          Image.asset('assets/images/Logo.png'),
+                          SizedBox(height: 20),
+                          Divider(color: Colors.black),
+                          SizedBox(
+                            height: 40,
+                            child: TextButton(
+                              onPressed: () {
+                                setState(() {
+                                  if (viewMore == false) {
+                                    viewMore = true;
+                                  } else {
+                                    viewMore = false;
+                                  }
+                                });
+                              },
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.arrow_drop_down,
+                                    color: Colors.black,
+                                  ),
+                                  Text(
+                                    viewMore == false
+                                        ? 'Mostrar más'
+                                        : 'Mostrar menos',
+                                    style: TextStyle(color: Colors.black),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                          Row(
-                            children: [
-                              Icon(Icons.timer),
-                              SizedBox(width: 5),
-
-                              Text('Hora: $formattedHour $period'),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              Icon(Icons.place),
-                              SizedBox(width: 5),
-                              Text('Lugar: $place'),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              Icon(Icons.person_2),
-                              SizedBox(width: 5),
-
-                              Text('Organizador: $organizer'),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              Icon(Icons.person_2),
-                              SizedBox(width: 5),
-
-                              Text('Categoria: $category'),
-                            ],
-                          ),
+                          Divider(color: Colors.black),
                         ],
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16.0),
-                      child: ElevatedButton(
-                        onPressed: () => confirmRegister(context, nameEvent),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white, // color de fondo
-                          foregroundColor: Colors.black, // color del texto
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(5),
-                            side: const BorderSide(
-                              color: Colors.black, // color del contorno
-                              width: 2, // grosor del contorno
+
+                    Visibility(
+                      visible: viewMore,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 16),
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                right: 16.0,
+                                bottom: 16.0,
+                              ),
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: 'Descripción del evento: ',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    TextSpan(text: widget.description),
+                                  ],
+                                ),
+                                textAlign: TextAlign.justify,
+                              ),
                             ),
-                          ),
-                          elevation: 0, // opcional: quita sombra
+
+                            Row(
+                              children: [
+                                Icon(Icons.calendar_month),
+                                SizedBox(width: 5),
+                                Text('Fecha: $formattedDate'),
+                              ],
+                            ),
+                            Row(
+                              children: [
+                                Icon(Icons.timer),
+                                SizedBox(width: 5),
+
+                                Text('Hora: $formattedHour $period'),
+                              ],
+                            ),
+                            Row(
+                              children: [
+                                Icon(Icons.place),
+                                SizedBox(width: 5),
+                                Text('Lugar: ${widget.place}'),
+                              ],
+                            ),
+                            Row(
+                              children: [
+                                Icon(Icons.person_2),
+                                SizedBox(width: 5),
+
+                                Text('Organizador: ${widget.organizer}'),
+                              ],
+                            ),
+
+                            Padding(
+                              padding: const EdgeInsets.only(top: 16.0),
+                              child: ElevatedButton(
+                                onPressed: () =>
+                                    confirmRegister(context, widget.nameEvent),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      Colors.white, // color de fondo
+                                  foregroundColor:
+                                      Colors.black, // color del texto
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(5),
+                                    side: const BorderSide(
+                                      color: Colors.black, // color del contorno
+                                      width: 2, // grosor del contorno
+                                    ),
+                                  ),
+                                  elevation: 0, // opcional: quita sombra
+                                ),
+                                child: const Text('Registrarse'),
+                              ),
+                            ),
+                          ],
                         ),
-                        child: const Text('Registrarse'),
                       ),
                     ),
                   ],
@@ -239,7 +279,7 @@ Future<void> confirmRegister(BuildContext context, String nameEvent) async {
     // Ejemplo: Navigator.pushReplacementNamed(context, '/login');
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Sesión cerrada.')));
+    ).showSnackBar(const SnackBar(content: Text('Registro exitoso.')));
   } else {
     // Canceló
     ScaffoldMessenger.of(

@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:event_zone/services/session_service.dart';
 import 'package:event_zone/widgets/drawer.dart';
 import 'package:event_zone/widgets/interest.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 class StudentProfile extends StatefulWidget {
   const StudentProfile({super.key});
@@ -13,6 +16,12 @@ class StudentProfile extends StatefulWidget {
 
 class _StudentProfileState extends State<StudentProfile> {
   final String studentImagePath = 'assets/images/sheldonCooper.jpeg';
+  String? token;
+  late String name;
+  late String flastName;
+  late String mlastName;
+  String fullName = '';
+  String studentId = '2025630000';
 
   // Opciones disponibles en el popup
   final List<String> eventInterests = [
@@ -250,6 +259,13 @@ class _StudentProfileState extends State<StudentProfile> {
                             ),
                             const SizedBox(height: 12),
                             const SizedBox(height: 12),
+                            TextField(
+                              decoration: InputDecoration(hintText: fullName),
+                            ),
+                            TextField(
+                              decoration: InputDecoration(hintText: studentId),
+                            ),
+
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
@@ -323,6 +339,53 @@ class _StudentProfileState extends State<StudentProfile> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    token = await SessionService.token;
+    await infoProfile();
+  }
+
+  Future<void> infoProfile() async {
+    try {
+      if (token == null) {
+        throw Exception('Token no encontrado');
+      }
+
+      final url = Uri.parse('http://10.0.2.2:5000/infoProfile');
+
+      final response = await http.get(
+        url,
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final jsonData = json.decode(response.body);
+
+        setState(() {
+          // Ejemplo: ajusta a tus campos reales
+          name = jsonData['nombre'];
+          flastName = jsonData['apellidoP'];
+          mlastName = jsonData['apellidoM'];
+
+          fullName = '$name $flastName $mlastName';
+        });
+      } else if (response.statusCode == 401) {
+        // Token inválido o expirado
+        await SessionService.clear();
+        Navigator.pushReplacementNamed(context, '/login');
+      } else {
+        throw Exception('Error obteniendo perfil');
+      }
+    } catch (e) {
+      debugPrint('Error en infoProfile: $e');
+    }
+  }
+
+  @override
   void dispose() {
     _removeOverlay();
     super.dispose();
@@ -330,9 +393,6 @@ class _StudentProfileState extends State<StudentProfile> {
 
   @override
   Widget build(BuildContext context) {
-    String studentName = 'Sheldon Cooper';
-    String studentId = '2025630000';
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Perfil'),
@@ -360,7 +420,7 @@ class _StudentProfileState extends State<StudentProfile> {
               ),
               const SizedBox(height: 10),
               Text(
-                studentName,
+                fullName,
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,

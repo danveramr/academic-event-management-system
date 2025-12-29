@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:event_zone/core/colors.dart';
+import 'package:event_zone/services/session_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,33 +40,25 @@ class _LoginScreenState extends State<LoginScreen> {
     );
 
     if (response.statusCode == 200) {
-      // Verifica que la respuesta sí sea JSON
-      if (response.headers['content-type'] != null &&
-          response.headers['content-type']!.contains('application/json')) {
+      if (response.headers['content-type']?.contains('application/json') ??
+          false) {
         final data = jsonDecode(response.body);
+        final token = data['token'];
+        final rol = data['rol'];
 
-        /*SharedPreferences prefs = await SharedPreferences.getInstance();
-        await prefs.setString('token', data['token']);
-        await prefs.setString('rol', data['rol']);*/
+        return {'success': true, 'rol': rol, 'token': token};
+      }
+      return {'success': false, 'mensaje': 'Respuesta no válida del servidor'};
+    }
 
-        return {'success': true, 'rol': data['rol']};
-      } else {
-        return {
-          'success': false,
-          'mensaje': 'Respuesta no válida del servidor',
-        };
-      }
-    } else {
-      // Manejar error: intenta decodificar si es JSON, o devuelve mensaje por defecto
-      try {
-        final data = jsonDecode(response.body);
-        return {'success': false, 'mensaje': data['mensaje']};
-      } catch (e) {
-        return {
-          'success': false,
-          'mensaje': 'Error en el servidor: ${response.statusCode}',
-        };
-      }
+    try {
+      final data = jsonDecode(response.body);
+      return {'success': false, 'mensaje': data['mensaje']};
+    } catch (_) {
+      return {
+        'success': false,
+        'mensaje': 'Error en el servidor: ${response.statusCode}',
+      };
     }
   }
 
@@ -138,7 +132,9 @@ class _LoginScreenState extends State<LoginScreen> {
             Padding(
               padding: const EdgeInsets.only(left: 8.0),
               child: TextButton(
-                onPressed: () {},
+                onPressed: () {
+                  Navigator.pushNamed(context, '/forgottenPassword');
+                },
                 child: Text('¿Olvidaste tu contraseña?'),
               ),
             ),
@@ -163,20 +159,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     final resultado = await loginUsuario(correo, contrasena);
 
                     if (resultado['success']) {
+                      await SessionService.saveToken(resultado['token']);
                       if (resultado['rol'] == 3) {
-                        Navigator.pushNamed(context, '/adminModule');
+                        Navigator.pushReplacementNamed(context, '/adminModule');
                       } else if (resultado['rol'] == 1) {
-                        Navigator.pushNamed(
+                        Navigator.pushReplacementNamed(
                           context,
                           '/studentModule',
-                          arguments: {
-                            'correo': correo,
-                            'selectedIndex':
-                                1, // puedes cambiar este valor si quieres que arranque en otro tab
-                          },
+                          //arguments: {'correo': correo, 'selectedIndex': 1},
                         );
                       } else {
-                        Navigator.pushNamed(context, '/studentModule');
+                        Navigator.pushReplacementNamed(
+                          context,
+                          '/studentModule', //organizerModule
+                          //arguments: {'rol': correo},
+                        );
                       }
                     } else {
                       setState(() {
