@@ -1,6 +1,10 @@
+import 'dart:convert';
+
+import 'package:event_zone/services/session_service.dart';
 import 'package:event_zone/widgets/drawer.dart';
 import 'package:event_zone/widgets/my_event.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 class StudentEvents extends StatefulWidget {
   const StudentEvents({super.key});
@@ -10,30 +14,97 @@ class StudentEvents extends StatefulWidget {
 }
 
 class _StudentEventsState extends State<StudentEvents> {
+  String? token;
+  List<dynamic> events = [];
+  int numEvents = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEvents();
+  }
+
+  Future<void> _loadEvents() async {
+    token = await SessionService.token;
+
+    try {
+      if (token == null) {
+        throw Exception('Token no encontrado');
+      }
+
+      final url = Uri.parse('http://10.0.2.2:5000/loadEvents');
+
+      final response = await http.get(
+        url,
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final jsonData = json.decode(response.body);
+
+        setState(() {
+          events = jsonData['events'] ?? [];
+          numEvents = events.length;
+        });
+      } else if (response.statusCode == 401) {
+        // Token inválido o expirado
+        await SessionService.clear();
+        Navigator.pushReplacementNamed(context, '/login');
+      } else {
+        throw Exception('Error al cargar eventos');
+      }
+    } catch (e) {
+      debugPrint('Error en loadEventss: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    int numEvents = 1;
     return Scaffold(
-      appBar: AppBar(title: Text('')),
-      body: Column(
-        children: [
-          Center(
-            child: numEvents == 0
-                ? Text(
-                    'No tienes eventos disponibles :(',
-                    style: TextStyle(fontSize: 18),
-                    textAlign: TextAlign.center,
-                  )
-                : Text(
-                    '¡Disfruta de tus próximos eventos!',
-                    style: TextStyle(fontSize: 18),
-                    textAlign: TextAlign.center,
-                  ),
-          ),
-          Event(),
-          Event(),
-        ],
+      appBar: AppBar(
+        title: numEvents == 0
+            ? Text(
+                '¡Explora y participa en eventos!',
+                style: TextStyle(fontSize: 18),
+                textAlign: TextAlign.center,
+              )
+            : Text(
+                '¡Disfruta de tus próximos eventos!',
+                style: TextStyle(fontSize: 18),
+                textAlign: TextAlign.center,
+              ),
       ),
+      body: events.isEmpty
+          ? const Center(child: Text('No hay eventos'))
+          : ListView.builder(
+              itemCount: events.length + 1,
+              itemBuilder: (context, index) {
+                if (index < events.length) {
+                  final n = events[index];
+                  DateTime? dt;
+                  if (n['fecha_evento'] != null) {
+                    dt = DateTime.tryParse(n['fecha_evento']);
+                  }
+                  TimeOfDay? time;
+                  if (n['hora'] != null) {
+                    final parts = n['hora'].toString().split(':');
+                    if (parts.length >= 2) {
+                      time = TimeOfDay(
+                        hour: int.parse(parts[0]),
+                        minute: int.parse(parts[1]),
+                      );
+                    }
+                  }
+                  return Event(
+                    title: n['nombre'] ?? '',
+                    date: dt,
+                    hour: time,
+                    place: n['lugar'],
+                  );
+                }
+              },
+            ),
+
       drawer: StudentDrawer(),
     );
   }

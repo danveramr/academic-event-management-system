@@ -1,3 +1,4 @@
+from pathlib import Path
 from flask import Flask, request, jsonify, send_file
 import mysql.connector
 import io
@@ -93,6 +94,7 @@ def registrar_usuario():
     apellidoM = data['apellidoM']
     contrasena_plana = data['contrasena']
     rol = data['rol']
+    boleta = data['boleta']
 
     # Hashear la contraseña
     salt = bcrypt.gensalt()
@@ -102,8 +104,8 @@ def registrar_usuario():
     cursor = conn.cursor()
 
     try:
-        cursor.execute("INSERT INTO usuarios (correo, contrasena, nombre, apellidoP, apellidoM, rol) VALUES (%s, %s,%s, %s,%s, %s)", 
-                       (correo, contrasena_hashed, nombre, apellidoP, apellidoM, rol))
+        cursor.execute("INSERT INTO usuarios (correo, contrasena, nombre, apellidoP, apellidoM, boleta, rol) VALUES (%s, %s,%s, %s,%s, %s, %s)", 
+                       (correo, contrasena_hashed, nombre, apellidoP, apellidoM, boleta, rol))
         conn.commit()
         return jsonify({'mensaje': 'Usuario registrado correctamente'}), 201
     except mysql.connector.Error as err:
@@ -112,6 +114,39 @@ def registrar_usuario():
         cursor.close()
         conn.close()
 
+@app.route('/changePassword', methods=['POST'])
+@token_required
+def changePassword(usuario_id):
+    data = request.get_json()
+    password = data.get('contrasena')
+
+    if not password:
+        return jsonify({'mensaje': 'Contraseña requerida'}), 400
+
+    salt = bcrypt.gensalt()
+    password_hashed = bcrypt.hashpw(
+        password.encode('utf-8'),
+        salt
+    ).decode('utf-8')
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("""
+            UPDATE usuarios
+            SET contrasena = %s
+            WHERE id = %s
+        """, (password_hashed, usuario_id))
+
+        conn.commit()
+        return jsonify({'mensaje': 'Contraseña actualizada'}), 200
+
+    except mysql.connector.Error as err:
+        return jsonify({'error': str(err)}), 400
+    finally:
+        cursor.close()
+        conn.close()
 
 def generar_token(cantidad=6):
     caracteres = string.ascii_uppercase + string.digits
@@ -121,6 +156,7 @@ def generar_token(cantidad=6):
 def enviar_token():
     data = request.get_json()
     correo_destino = data.get('correo')
+    tipo = data.get('tipo')
 
     remitente = 'moxxtoken@gmail.com'
     contrasena = 'uwiu eetf pchq sstu'
@@ -148,7 +184,63 @@ def enviar_token():
         mensaje['Subject'] = 'Tu código de autenticación'
         mensaje['From'] = remitente
         mensaje['To'] = correo_destino
-        mensaje.set_content(f'Tu token de autenticación es: {token}')
+        mensaje.set_content(
+            f"Token de {tipo}\n\nTu token de autenticación es: {token}\n\n"
+            "Este token es confidencial y tiene un tiempo limitado de validez."
+        )
+
+        # Versión HTML
+        mensaje.add_alternative(
+            f"""<!DOCTYPE html>
+        <html>
+        <body style="margin:0; padding:0;">
+            <div style="
+                max-width:500px;
+                margin:0 auto;
+                padding:24px;
+                text-align:center;
+                font-family: Arial, Helvetica, sans-serif;
+                border-radius:8px;
+            ">
+
+            <h3 style="margin:0 0 12px 0;">
+                <strong>Token de {tipo}</strong>
+            </h3>
+
+            <img src="cid:logo" style="width:180px; margin-bottom:16px;" />
+
+            <p style="font-size:15px; margin:8px 0;">
+                Tu token de autenticación es:
+            </p>
+
+            <p style="
+                font-size:22px;
+                font-weight:bold;
+                letter-spacing:3px;
+                margin:12px 0;
+                ">
+                {token}
+            </p>
+
+            <p style="font-size:12px; color:#555;">
+                Este token es confidencial y tiene un tiempo limitado de validez.
+            </p>
+
+            </div>
+        </body>
+        </html>""",
+            subtype="html"
+        )
+        logo_path = Path(r"C:\Users\danyr\Desktop\Proyecto_Final_DAMN\event_zone\assets\images\Logo2.png")
+
+        with open(logo_path, "rb") as img:
+            mensaje.get_payload()[1].add_related(
+                img.read(),
+                maintype="image",
+                subtype="png",
+                cid="logo"
+            )
+
 
         with smtplib.SMTP('smtp.gmail.com', 587) as smtp:
             smtp.starttls()
@@ -169,6 +261,7 @@ def enviar_token():
     finally:
         cursor.close()
         conn.close()
+
 
 @app.route('/validar_token', methods=['POST'])
 def validar_token():
@@ -305,7 +398,7 @@ def info_profile(usuario_id):
 
     try:
         cursor.execute("""
-            SELECT nombre, apellidoP, apellidoM 
+            SELECT nombre, apellidoP, apellidoM, boleta
             FROM usuarios
             WHERE id = %s
         """, (usuario_id,))
@@ -323,6 +416,343 @@ def info_profile(usuario_id):
     finally:
         cursor.close()
         conn.close()
+
+@app.route('/userInterests', methods=['GET'])
+@token_required
+def user_interests(current_user):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    try:
+        query = """
+            SELECT i.id, i.nombre
+            FROM usuarios_intereses ui
+            INNER JOIN intereses i ON ui.interes_id = i.id
+            WHERE ui.usuario_id = %s
+        """
+        cursor.execute(query, (current_user,))
+        intereses = cursor.fetchall()
+
+        return jsonify(intereses), 200
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+    finally:
+        cursor.close()
+        conn.close()
+
+@app.route('/userInterests/<int:interes_id>', methods=['DELETE'])
+@token_required
+def delete_user_interest(usuario_id, interes_id):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("""
+            DELETE FROM usuarios_intereses
+            WHERE usuario_id = %s AND interes_id = %s
+        """, (usuario_id, interes_id))
+
+        conn.commit()
+
+        if cursor.rowcount == 0:
+            return jsonify({'mensaje': 'Interés no encontrado'}), 404
+
+        return jsonify({'mensaje': 'Interés eliminado correctamente'}), 200
+
+    except mysql.connector.Error as err:
+        return jsonify({'error': str(err)}), 400
+
+    finally:
+        cursor.close()
+        conn.close()
+
+@app.route('/userInterests', methods=['POST'])
+@token_required
+def add_user_interests(usuario_id):
+    data = request.get_json()
+    interests = data.get('interests', [])
+
+    if not interests:
+        return jsonify({'mensaje': 'Sin intereses'}), 200
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        for interes_id in interests:
+            # Evitar duplicados
+            cursor.execute("""
+                SELECT 1 FROM usuarios_intereses
+                WHERE usuario_id = %s AND interes_id = %s
+            """, (usuario_id, interes_id))
+
+            if cursor.fetchone() is None:
+                cursor.execute("""
+                    INSERT INTO usuarios_intereses (usuario_id, interes_id)
+                    VALUES (%s, %s)
+                """, (usuario_id, interes_id))
+
+        conn.commit()
+        return jsonify({'mensaje': 'Intereses insertados'}), 200
+
+    except mysql.connector.Error as err:
+        return jsonify({'error': str(err)}), 400
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.route('/updateProfile', methods=['PUT'])
+@token_required
+def update_profile(usuario_id):
+    data = request.get_json()
+
+    allowed_fields = ['nombre', 'apellidoP', 'apellidoM', 'boleta']
+    fields = []
+    values = []
+
+    for field in allowed_fields:
+        if field in data:
+            fields.append(f"{field} = %s")
+            values.append(data[field])
+
+    if not fields:
+        return jsonify({'mensaje': 'No hay cambios'}), 400
+
+    # append user id to bind params
+    values.append(usuario_id)
+
+    query = f"""
+        UPDATE usuarios
+        SET {', '.join(fields)}
+        WHERE id = %s
+    """
+
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    try:
+        cursor.execute(query, values)
+        conn.commit()
+
+        # return the updated profile fields so client can update UI
+        cursor.execute(
+            "SELECT nombre, apellidoP, apellidoM, boleta FROM usuarios WHERE id = %s",
+            (usuario_id,)
+        )
+        user = cursor.fetchone()
+
+        return jsonify(user), 200
+    except mysql.connector.Error as err:
+        return jsonify({'error': str(err)}), 400
+    finally:
+        cursor.close()
+        conn.close()
+
+
+
+#Registro de evento y generacion de notificacion
+@app.route('/generateNotification', methods=['POST'])
+@token_required
+def generateNotification(usuario_id):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    data = request.get_json()
+    evento_id = data['id']
+    name = data['name']
+
+    title = 'Registro a evento'
+    defaultTextDescription = 'Te registraste al evento "'
+    notification = defaultTextDescription + name + '"'
+    createdAt = datetime.now()
+
+    try:
+        cursor.execute("""
+            INSERT INTO notificaciones(usuario_id, titulo, descripcion, created_at) 
+            VALUES (%s,%s,%s,%s)
+        """, (usuario_id,title, notification,createdAt))
+
+        cursor.execute("""
+            INSERT INTO inscripciones_evento(usuario_id, evento_id, fecha_registro) 
+            VALUES (%s,%s,%s)
+        """, (usuario_id,evento_id,createdAt))
+        
+        conn.commit()
+
+        return jsonify({'mensaje': 'Notificacion generada correctamente'}), 200
+    
+    except mysql.connector.Error as err:
+        return jsonify({'error': str(err)}), 400
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.route('/loadNotifications', methods=['GET'])
+@token_required
+def loadNotifications(usuario_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT id, titulo, descripcion, created_at
+            FROM notificaciones
+            WHERE usuario_id = %s
+            ORDER BY created_at DESC
+        """, (usuario_id,))
+
+        rows = cursor.fetchall()
+
+        notifications = []
+        for r in rows:
+            notifications.append({
+                'id': r['id'],
+                'titulo': r['titulo'],
+                'descripcion': r['descripcion'],
+                'created_at': r['created_at'].isoformat() if r['created_at'] is not None else None,
+            })
+
+        return jsonify({'notifications': notifications}), 200
+
+    except Exception as e:
+        print(f"Error loading notifications: {e}")
+        return jsonify({'error': 'Error interno'}), 500
+    finally:
+        try:
+            cursor.close()
+            conn.close()
+        except:
+            pass
+
+@app.route('/loadEvents', methods=['GET'])
+@token_required
+def loadEvents(usuario_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT 
+                ie.id AS inscripcion_id,
+                ie.fecha_registro,
+                e.id_evento AS evento_id,
+                e.nombre,
+                e.descripcion,
+                e.fecha,
+                e.hora,
+                e.lugar,
+                e.imagen
+            FROM inscripciones_evento ie
+            JOIN eventos e ON ie.evento_id = e.id_evento
+            WHERE ie.usuario_id = %s
+            ORDER BY ie.fecha_registro DESC
+        """, (usuario_id,))
+
+        rows = cursor.fetchall()
+
+        events = []
+        for r in rows:
+            events.append({
+                'inscripcion_id': r['inscripcion_id'],
+                'evento_id': r['evento_id'],
+                'nombre': r['nombre'],
+                'descripcion': r['descripcion'],
+                'fecha_evento': r['fecha'].isoformat() if r['fecha'] else None,
+                'hora': format_time(r['hora']),                
+                'lugar': r['lugar'],
+                'imagen': r['imagen'],
+                'fecha_registro': r['fecha_registro'].isoformat() if r['fecha_registro'] else None,
+            })
+
+        return jsonify({'events': events}), 200
+
+    except Exception as e:
+        print(f"Error loading events: {e}")
+        return jsonify({'error': 'Error interno'}), 500
+    finally:
+        cursor.close()
+        conn.close()
+
+@app.route('/registerImage', methods=['POST'])
+@token_required
+def registrar_imagen(usuario_id):
+
+    if 'imagen' not in request.files:
+        return jsonify({'error': 'No se envió la imagen'}), 400
+
+    imagen = request.files['imagen']
+    imagen_bytes = imagen.read()
+    mimetype = imagen.mimetype
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute(
+            "SELECT id FROM foto_perfil WHERE usuario_id = %s",
+            (usuario_id,)
+        )
+        existe = cursor.fetchone()
+
+        if existe:
+            cursor.execute("""
+                UPDATE foto_perfil
+                SET imagen = %s, mimetype = %s
+                WHERE usuario_id = %s
+            """, (imagen_bytes, mimetype, usuario_id))
+        else:
+            cursor.execute("""
+                INSERT INTO foto_perfil (usuario_id, imagen, mimetype)
+                VALUES (%s, %s, %s)
+            """, (usuario_id, imagen_bytes, mimetype))
+
+        conn.commit()
+        return jsonify({'mensaje': 'Imagen registrada correctamente'}), 201
+
+    except mysql.connector.Error as err:
+        return jsonify({'error': str(err)}), 400
+
+    finally:
+        cursor.close()
+        conn.close()
+
+@app.route('/getProfileImage', methods=['GET'])
+@token_required
+def get_profile_image(usuario_id):
+    """
+    Retorna la imagen del usuario en base64
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    try:
+        cursor.execute("SELECT imagen, mimetype FROM foto_perfil WHERE usuario_id = %s", (usuario_id,))
+        row = cursor.fetchone()
+
+        if not row or not row['imagen']:
+            return jsonify({'mensaje': 'Usuario sin imagen'}), 404
+
+        # Convertir a base64
+        imagen_bytes = row['imagen']
+        mimetype = row['mimetype']
+        imagen_base64 = base64.b64encode(imagen_bytes).decode('utf-8')
+
+        return jsonify({
+            'imagen_base64': imagen_base64,
+            'mimetype': mimetype
+        }), 200
+
+    except mysql.connector.Error as err:
+        return jsonify({'error': str(err)}), 500
+
+    finally:
+        cursor.close()
+        conn.close()
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)

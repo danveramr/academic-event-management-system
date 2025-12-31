@@ -144,6 +144,7 @@ class _StudentModuleState extends State<StudentModule> {
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final e = filteredEvents[index];
                     return EventCard(
+                      idEvent: e["id_evento"],
                       nameEvent: e["nombre"],
                       description: e["descripcion"],
                       date: DateTime.parse(e["fecha"]),

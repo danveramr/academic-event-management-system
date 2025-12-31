@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:event_zone/core/colors.dart';
+import 'package:event_zone/screens/sign_up/token_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -66,12 +67,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               child: Text('¡Comienza ahora!', style: TextStyle(fontSize: 24)),
             ),
             SizedBox(height: 5),
-            Center(
-              child: SizedBox(
-                height: 100,
-                child: Image.asset('assets/images/Logo3.png'),
-              ),
-            ),
+            Center(child: Image.asset('assets/images/Logo3.png', scale: 3)),
             SizedBox(height: 5),
 
             Padding(
@@ -238,6 +234,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         arguments: {
                           'email': emailController.text.trim(),
                           'contrasena': passwordController.text.trim(),
+                          'tipo': TokenTipo.activacion,
                         },
                       );
                     } else {
@@ -277,10 +274,11 @@ bool esCorreoValido(String email) {
 }
 
 Future<void> enviarToken(String correo) async {
+  final tipo = TokenTipo.activacion;
   final url = Uri.parse('http://10.0.2.2:5000/enviar_token');
   final response = await http.post(
     url,
     headers: {'Content-Type': 'application/json'},
-    body: jsonEncode({'correo': correo}),
+    body: jsonEncode({'correo': correo, 'tipo': tipo.name}),
   );
 }

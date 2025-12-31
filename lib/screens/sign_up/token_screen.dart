@@ -5,10 +5,18 @@ import 'package:event_zone/screens/sign_up/credentials_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+enum TokenTipo { activacion, recuperacion }
+
 class TokenScreen extends StatefulWidget {
   final String email;
   final String contrasena;
-  const TokenScreen({super.key, required this.email, required this.contrasena});
+  final TokenTipo tipo;
+  const TokenScreen({
+    super.key,
+    required this.email,
+    required this.contrasena,
+    required this.tipo,
+  });
 
   @override
   State<TokenScreen> createState() => _TokenScreenState();
@@ -21,6 +29,7 @@ class _TokenScreenState extends State<TokenScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final TokenTipo tipo = widget.tipo;
     return Scaffold(
       appBar: AppBar(title: Text(''), backgroundColor: AppColors.primary),
       body: SafeArea(
@@ -76,14 +85,19 @@ class _TokenScreenState extends State<TokenScreen> {
                     );
 
                     if (validToken) {
-                      Navigator.pushNamed(
-                        context,
-                        '/userInfo',
-                        arguments: {
-                          'email': widget.email,
-                          'contrasena': widget.contrasena,
-                        },
-                      );
+                      if (tipo == TokenTipo.activacion) {
+                        Navigator.pushNamed(
+                          context,
+                          '/userInfo',
+                          arguments: {
+                            'email': widget.email,
+                            'contrasena': widget.contrasena,
+                            'tipo': tipo,
+                          },
+                        );
+                      } else {
+                        Navigator.pushNamed(context, '/recoverAccount');
+                      }
                     } else {
                       setState(() {
                         tokenError = true;

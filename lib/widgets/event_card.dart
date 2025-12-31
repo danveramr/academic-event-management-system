@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:event_zone/core/colors.dart';
+import 'package:event_zone/services/session_service.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'dart:math';
 
 class EventCard extends StatefulWidget {
+  final int idEvent;
   final String nameEvent;
   final String description;
   final DateTime date;
@@ -21,6 +26,7 @@ class EventCard extends StatefulWidget {
     required this.place,
     required this.organizer,
     required this.image,
+    required this.idEvent,
   });
 
   @override
@@ -29,6 +35,42 @@ class EventCard extends StatefulWidget {
 
 class _EventCardState extends State<EventCard> {
   bool viewMore = false;
+  String? token;
+
+  Future<void> _generateNotification() async {
+    token = await SessionService.token;
+
+    try {
+      if (token == null) {
+        throw Exception('Token no encontrado');
+      }
+
+      final url = Uri.parse('http://10.0.2.2:5000/generateNotification');
+
+      final response = await http.post(
+        url,
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'id': widget.idEvent, 'name': widget.nameEvent}),
+      );
+
+      if (response.statusCode == 200) {
+        final jsonData = json.decode(response.body);
+
+        setState(() {});
+      } else if (response.statusCode == 401) {
+        // Token inválido o expirado
+        await SessionService.clear();
+        Navigator.pushReplacementNamed(context, '/login');
+      } else {
+        throw Exception('Error al generar notificacion');
+      }
+    } catch (e) {
+      debugPrint('Error en generateNotification: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -188,8 +230,16 @@ class _EventCardState extends State<EventCard> {
                             Padding(
                               padding: const EdgeInsets.only(top: 16.0),
                               child: ElevatedButton(
-                                onPressed: () =>
-                                    confirmRegister(context, widget.nameEvent),
+                                onPressed: () async {
+                                  bool response = await confirmRegister(
+                                    context,
+                                    widget.nameEvent,
+                                  );
+
+                                  if (response) {
+                                    _generateNotification();
+                                  }
+                                },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor:
                                       Colors.white, // color de fondo
@@ -234,7 +284,7 @@ Color getRandomPresetColor() {
   );
 }
 
-Future<void> confirmRegister(BuildContext context, String nameEvent) async {
+Future<bool> confirmRegister(BuildContext context, String nameEvent) async {
   // Cerrar el drawer primero para que el diálogo se muestre limpio en el centro
   final confirmed = await showDialog<bool>(
     context: context,
@@ -280,10 +330,12 @@ Future<void> confirmRegister(BuildContext context, String nameEvent) async {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Registro exitoso.')));
+    return true;
   } else {
     // Canceló
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Cancelado')));
+    return false;
   }
 }

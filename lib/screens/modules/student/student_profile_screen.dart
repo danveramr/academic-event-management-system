@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:event_zone/core/colors.dart';
 import 'package:event_zone/services/session_service.dart';
 import 'package:event_zone/widgets/drawer.dart';
-import 'package:event_zone/widgets/interest.dart';
+// import 'package:event_zone/widgets/interest.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 class StudentProfile extends StatefulWidget {
   const StudentProfile({super.key});
@@ -15,13 +17,19 @@ class StudentProfile extends StatefulWidget {
 }
 
 class _StudentProfileState extends State<StudentProfile> {
-  final String studentImagePath = 'assets/images/sheldonCooper.jpeg';
   String? token;
-  late String name;
-  late String flastName;
-  late String mlastName;
+  String name = '';
+  String flastName = '';
+  String mlastName = '';
+  String boleta = '';
   String fullName = '';
-  String studentId = '2025630000';
+  ImageProvider? profileImageProvider;
+  bool isLoadingImage = true;
+
+  final nameController = TextEditingController();
+  final flastnameController = TextEditingController();
+  final mlastnameController = TextEditingController();
+  final boletaController = TextEditingController();
 
   // Opciones disponibles en el popup
   final List<String> eventInterests = [
@@ -32,15 +40,18 @@ class _StudentProfileState extends State<StudentProfile> {
     '🎉 Sociales / Recreativos',
     '🏆 Deportivos',
   ];
+  //Mapa para obtener id
+  final Map<String, int> eventInterestsMap = {
+    '📚 Académicos': 1,
+    '🎭 Culturales / Artísticos': 2,
+    '🏅 Reconocimientos y Ceremonias': 3,
+    '🏫 Eventos Escolares Generales': 4,
+    '🎉 Sociales / Recreativos': 5,
+    '🏆 Deportivos': 6,
+  };
 
   // Intereses que ya muestra el perfil (lista editable)
-  List<String> userInterests = [
-    'Sis',
-    'Non',
-    'EjemploDemasiadoLargoParaVerQuePasa',
-    'OtroEjemplo',
-    'AsiQuedaGod',
-  ];
+  List<String> userInterests = [];
 
   // Selecciones temporales dentro del popup
   final Set<String> selectedInterests = {};
@@ -165,31 +176,44 @@ class _StudentProfileState extends State<StudentProfile> {
                                 ),
                                 const SizedBox(width: 8),
                                 ElevatedButton(
-                                  onPressed: () {
-                                    // Confirmar: añadir selecciones a la lista visible del usuario
+                                  onPressed: () async {
+                                    bool success = true;
+
                                     if (selectedInterests.isNotEmpty) {
-                                      setState(() {
-                                        // Añadir solo los que no existan ya
-                                        for (final s in selectedInterests) {
-                                          if (!userInterests.contains(s)) {
-                                            userInterests.add(s);
-                                          }
-                                        }
-                                      });
-                                    }
-                                    // Limpiar selección y cerrar
-                                    setStateOverlay(() {
-                                      selectedInterests.clear();
-                                    });
-                                    _removeOverlay();
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text('Intereses añadidos'),
-                                        ),
+                                      success = await _addUserInterests(
+                                        selectedInterests.toList(),
                                       );
+                                    }
+
+                                    if (success) {
+                                      // Refresh local interests and close overlay
+                                      await _getUserInterests();
+                                      setStateOverlay(() {
+                                        selectedInterests.clear();
+                                      });
+                                      _removeOverlay();
+
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Intereses añadidos'),
+                                          ),
+                                        );
+                                      }
+                                    } else {
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Error añadiendo intereses',
+                                            ),
+                                          ),
+                                        );
+                                      }
                                     }
                                   },
                                   child: const Text('Confirmar'),
@@ -209,7 +233,7 @@ class _StudentProfileState extends State<StudentProfile> {
       },
     );
 
-    overlay?.insert(_overlayEntry!);
+    overlay.insert(_overlayEntry!);
   }
 
   void _showOverlayPopup2(BuildContext context) {
@@ -260,10 +284,22 @@ class _StudentProfileState extends State<StudentProfile> {
                             const SizedBox(height: 12),
                             const SizedBox(height: 12),
                             TextField(
-                              decoration: InputDecoration(hintText: fullName),
+                              controller: nameController,
+                              decoration: InputDecoration(hintText: name),
                             ),
                             TextField(
-                              decoration: InputDecoration(hintText: studentId),
+                              controller: flastnameController,
+                              decoration: InputDecoration(hintText: flastName),
+                            ),
+
+                            TextField(
+                              controller: mlastnameController,
+                              decoration: InputDecoration(hintText: mlastName),
+                            ),
+
+                            TextField(
+                              controller: boletaController,
+                              decoration: InputDecoration(hintText: boleta),
                             ),
 
                             Row(
@@ -282,17 +318,8 @@ class _StudentProfileState extends State<StudentProfile> {
                                 const SizedBox(width: 8),
                                 ElevatedButton(
                                   onPressed: () {
-                                    // Confirmar: añadir selecciones a la lista visible del usuario
-                                    if (selectedInterests.isNotEmpty) {
-                                      setState(() {
-                                        // Añadir solo los que no existan ya
-                                        for (final s in selectedInterests) {
-                                          if (!userInterests.contains(s)) {
-                                            userInterests.add(s);
-                                          }
-                                        }
-                                      });
-                                    }
+                                    _updateInfo();
+
                                     // Limpiar selección y cerrar
                                     setStateOverlay(() {
                                       selectedInterests.clear();
@@ -303,7 +330,7 @@ class _StudentProfileState extends State<StudentProfile> {
                                         context,
                                       ).showSnackBar(
                                         SnackBar(
-                                          content: Text('Intereses añadidos'),
+                                          content: Text('Datos actualizados'),
                                         ),
                                       );
                                     }
@@ -325,7 +352,7 @@ class _StudentProfileState extends State<StudentProfile> {
       },
     );
 
-    overlay?.insert(_overlayEntry2!);
+    overlay.insert(_overlayEntry2!);
   }
 
   void _removeOverlay() {
@@ -342,6 +369,82 @@ class _StudentProfileState extends State<StudentProfile> {
   void initState() {
     super.initState();
     _init();
+    _fetchProfileImage();
+    _getUserInterests();
+  }
+
+  Map<String, dynamic> buildPayload() {
+    final Map<String, dynamic> data = {};
+
+    if (nameController.text.isNotEmpty && nameController.text != name) {
+      data['nombre'] = nameController.text;
+    }
+
+    if (flastnameController.text.isNotEmpty &&
+        flastnameController.text != flastName) {
+      data['apellidoP'] = flastnameController.text;
+    }
+
+    if (mlastnameController.text.isNotEmpty &&
+        mlastnameController.text != mlastName) {
+      data['apellidoM'] = mlastnameController.text;
+    }
+
+    if (boletaController.text.isNotEmpty && boletaController.text != boleta) {
+      data['boleta'] = boletaController.text;
+    }
+
+    return data;
+  }
+
+  Future<void> _updateInfo() async {
+    try {
+      if (token == null) {
+        throw Exception('Token no encontrado');
+      }
+
+      final url = Uri.parse('http://10.0.2.2:5000/updateProfile');
+
+      final payload = buildPayload();
+
+      if (payload.isEmpty) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('No hay cambios para guardar')));
+        return;
+      }
+
+      final response = await http.put(
+        url,
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode(payload),
+      );
+
+      if (response.statusCode == 200) {
+        final jsonData = json.decode(response.body);
+
+        setState(() {
+          // Ejemplo: ajusta a tus campos reales
+          name = jsonData['nombre'];
+          flastName = jsonData['apellidoP'];
+          mlastName = jsonData['apellidoM'];
+          boleta = jsonData['boleta'];
+
+          fullName = '$name $flastName $mlastName';
+        });
+      } else if (response.statusCode == 401) {
+        // Token inválido o expirado
+        await SessionService.clear();
+        Navigator.pushReplacementNamed(context, '/login');
+      } else {
+        throw Exception('Error actualizando perfil');
+      }
+    } catch (e) {
+      debugPrint('Error en updateInfo: $e');
+    }
   }
 
   Future<void> _init() async {
@@ -370,6 +473,7 @@ class _StudentProfileState extends State<StudentProfile> {
           name = jsonData['nombre'];
           flastName = jsonData['apellidoP'];
           mlastName = jsonData['apellidoM'];
+          boleta = jsonData['boleta'];
 
           fullName = '$name $flastName $mlastName';
         });
@@ -383,6 +487,181 @@ class _StudentProfileState extends State<StudentProfile> {
     } catch (e) {
       debugPrint('Error en infoProfile: $e');
     }
+  }
+
+  Future<void> _getUserInterests() async {
+    final token = await SessionService.token;
+
+    try {
+      if (token == null) {
+        throw Exception('Token no encontrado');
+      }
+
+      final url = Uri.parse('http://10.0.2.2:5000/userInterests');
+
+      final response = await http.get(
+        url,
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> jsonData = json.decode(response.body);
+
+        setState(() {
+          userInterests = jsonData.map((e) => e['nombre'] as String).toList();
+        });
+      } else if (response.statusCode == 401) {
+        // Token inválido o expirado
+        await SessionService.clear();
+        Navigator.pushReplacementNamed(context, '/login');
+      } else {
+        throw Exception('Error obteniendo intereses');
+      }
+    } catch (e) {
+      debugPrint('Error en getUserInterest: $e');
+    }
+  }
+
+  Future<void> _registerImage() async {
+    final picker = ImagePicker();
+    final XFile? imagen = await picker.pickImage(source: ImageSource.gallery);
+
+    if (imagen == null) return;
+
+    try {
+      final token = await SessionService.token;
+      if (token == null) throw Exception('Token no encontrado');
+
+      final uri = Uri.parse('http://10.0.2.2:5000/registerImage');
+
+      final request = http.MultipartRequest('POST', uri)
+        ..headers['Authorization'] = 'Bearer $token'
+        ..files.add(await http.MultipartFile.fromPath('imagen', imagen.path));
+
+      final response = await request.send();
+
+      if (response.statusCode == 201) {
+        debugPrint('Imagen subida correctamente');
+        setState(() {});
+      } else if (response.statusCode == 401) {
+        await SessionService.clear();
+        Navigator.pushReplacementNamed(context, '/login');
+      } else {
+        throw Exception('Error al subir imagen');
+      }
+    } catch (e) {
+      debugPrint('Error registerImage: $e');
+    }
+  }
+
+  Future<void> _fetchProfileImage() async {
+    final token = await SessionService.token;
+
+    if (token == null) return null;
+
+    final url = Uri.parse('http://10.0.2.2:5000/getProfileImage');
+    final response = await http.get(
+      url,
+      headers: {'Authorization': 'Bearer $token'},
+    );
+
+    if (response.statusCode == 200) {
+      final data = json.decode(response.body);
+      final base64Image = data['imagen_base64'];
+      setState(() {
+        isLoadingImage = false;
+        profileImageProvider = MemoryImage(base64Decode(base64Image));
+      });
+    } else {
+      // Si no hay imagen o error, asigna null para que muestre icono por defecto
+      setState(() {
+        profileImageProvider = null;
+        isLoadingImage = false;
+      });
+    }
+  }
+
+  void onDeleteInterest(String interestName) {
+    final interesId = eventInterestsMap[interestName];
+
+    if (interesId != null) {
+      _deleteInterest(interesId);
+    } else {
+      debugPrint('Interés no encontrado en el mapa');
+    }
+  }
+
+  Future<void> _deleteInterest(int interesId) async {
+    final token = await SessionService.token;
+
+    try {
+      if (token == null) {
+        throw Exception('Token no encontrado');
+      }
+
+      final url = Uri.parse('http://10.0.2.2:5000/userInterests/$interesId');
+
+      final response = await http.delete(
+        url,
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        // Volver a cargar intereses o remover localmente
+        await _getUserInterests();
+      } else if (response.statusCode == 401) {
+        await SessionService.clear();
+        Navigator.pushReplacementNamed(context, '/login');
+      } else {
+        throw Exception('Error eliminando interés');
+      }
+    } catch (e) {
+      debugPrint('Error en deleteInterest: $e');
+    }
+  }
+
+  Future<bool> _addUserInterests(List<String> interests) async {
+    final token = await SessionService.token;
+
+    try {
+      if (token == null) {
+        throw Exception('Token no encontrado');
+      }
+
+      // Convertir nombres a IDs
+      final List<int> interestIds = interests
+          .map((name) => eventInterestsMap[name])
+          .whereType<int>() // elimina nulls
+          .toList();
+
+      if (interestIds.isEmpty) return false;
+
+      final url = Uri.parse('http://10.0.2.2:5000/userInterests');
+
+      final response = await http.post(
+        url,
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'interests': interestIds}),
+      );
+
+      if (response.statusCode == 200) {
+        debugPrint('Intereses insertados correctamente');
+        // Indicate success
+        return true;
+      } else if (response.statusCode == 401) {
+        await SessionService.clear();
+        Navigator.pushReplacementNamed(context, '/login');
+      } else {
+        throw Exception('Error insertando intereses');
+      }
+    } catch (e) {
+      debugPrint('Error en addUserInterests: $e');
+      return false;
+    }
+    return false;
   }
 
   @override
@@ -405,6 +684,7 @@ class _StudentProfileState extends State<StudentProfile> {
             icon: Icon(Icons.edit),
           ),
         ],
+        backgroundColor: AppColors.primary,
       ),
       drawer: const StudentDrawer(),
       body: SafeArea(
@@ -414,10 +694,40 @@ class _StudentProfileState extends State<StudentProfile> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 8),
-              CircleAvatar(
-                radius: 60,
-                backgroundImage: AssetImage(studentImagePath),
+              Stack(
+                children: [
+                  CircleAvatar(
+                    radius: 60,
+                    backgroundImage: profileImageProvider,
+                    child: isLoadingImage
+                        ? const CircularProgressIndicator()
+                        : profileImageProvider == null
+                        ? const Icon(Icons.person, size: 60)
+                        : null,
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: Colors.blue,
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        icon: const Icon(
+                          Icons.add,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                        onPressed: () {
+                          _registerImage();
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
+
               const SizedBox(height: 10),
               Text(
                 fullName,
@@ -428,14 +738,14 @@ class _StudentProfileState extends State<StudentProfile> {
               ),
               const SizedBox(height: 4),
               Text(
-                studentId,
+                boleta,
                 style: const TextStyle(fontSize: 14, color: Colors.black54),
               ),
               const Divider(
                 indent: 20,
                 endIndent: 20,
                 height: 28,
-                thickness: 1,
+                thickness: 2,
               ),
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8.0),
@@ -475,8 +785,11 @@ class _StudentProfileState extends State<StudentProfile> {
                         ),
                         const SizedBox(width: 6),
                         GestureDetector(
-                          onTap: () =>
-                              setState(() => userInterests.remove(interest)),
+                          onTap: () {
+                            onDeleteInterest(interest);
+                            setState(() {});
+                          },
+                          //setState(() => userInterests.remove(interest)),
                           child: const Icon(Icons.close, size: 16),
                         ),
                       ],
@@ -506,6 +819,7 @@ class _StudentProfileState extends State<StudentProfile> {
           ),
         ),
       ),
+      backgroundColor: AppColors.primary,
     );
   }
 }

@@ -1,11 +1,12 @@
 import 'package:event_zone/providers/theme_provider.dart';
 import 'package:event_zone/screens/QR_scanner_screen.dart';
 import 'package:event_zone/screens/forgotten_password/forgotten_password_email.dart';
+import 'package:event_zone/screens/login/recover_account.dart';
 import 'package:event_zone/screens/modules/admin.dart';
 import 'package:event_zone/screens/organizer/create_events.dart';
 import 'package:event_zone/screens/organizer/organizer.dart';
 import 'package:event_zone/screens/modules/student/student.dart';
-import 'package:event_zone/screens/login_screen.dart';
+import 'package:event_zone/screens/login/login_screen.dart';
 import 'package:event_zone/screens/modules/student/student_config_screen.dart';
 import 'package:event_zone/screens/modules/student/student_events_screen.dart';
 import 'package:event_zone/screens/modules/student/student_notifications_screen.dart';
@@ -72,8 +73,14 @@ class App extends StatelessWidget {
             builder: (context) => TokenScreen(
               email: args['email'],
               contrasena: args['contrasena'],
+              tipo: args['tipo'],
             ),
           );
+        }
+
+        if (settings.name == '/recoverAccount') {
+          //final args = settings.arguments as Map<String, dynamic>;
+          return MaterialPageRoute(builder: (context) => RecoverAccount());
         }
         if (settings.name == '/userInfo') {
           final args = settings.arguments as Map<String, dynamic>;

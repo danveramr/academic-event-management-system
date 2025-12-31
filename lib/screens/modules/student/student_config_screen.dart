@@ -1,4 +1,3 @@
-import 'package:event_zone/screens/settings_screen.dart';
 import 'package:event_zone/widgets/drawer.dart';
 import 'package:flutter/material.dart';
 

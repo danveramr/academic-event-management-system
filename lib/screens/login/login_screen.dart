@@ -133,7 +133,10 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: const EdgeInsets.only(left: 8.0),
               child: TextButton(
                 onPressed: () {
-                  Navigator.pushNamed(context, '/forgottenPassword');
+                  Navigator.pushNamed(
+                    context,
+                    '/recoverAccount',
+                  ); //modificar despues
                 },
                 child: Text('¿Olvidaste tu contraseña?'),
               ),

@@ -21,16 +21,21 @@ class _UserDataScreen extends State<UserDataScreen> {
   final nameController = TextEditingController();
   final apellidoMaternoController = TextEditingController();
   final apellidoPaternoController = TextEditingController();
+  final boletaController = TextEditingController();
 
   bool nameError = false;
   bool apellidoPError = false;
   bool apellidoMError = false;
+  bool boletaError = false;
   bool allFieldsCompletedError = false;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(''), backgroundColor: AppColors.primary),
+      appBar: AppBar(
+        title: Text('Ingresa tus datos'),
+        backgroundColor: AppColors.primary,
+      ),
       body: Column(
         children: [
           Padding(
@@ -92,6 +97,24 @@ class _UserDataScreen extends State<UserDataScreen> {
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: TextField(
+              controller: boletaController,
+
+              keyboardType: TextInputType.number,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: 'Boleta',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                prefixIcon: boletaError
+                    ? Icon(Icons.warning, color: Colors.red)
+                    : null,
+              ),
+            ),
+          ),
           Visibility(
             visible: allFieldsCompletedError,
             child: Text(
@@ -109,15 +132,20 @@ class _UserDataScreen extends State<UserDataScreen> {
                     nameError = nameController.text.isEmpty;
                     apellidoPError = apellidoPaternoController.text.isEmpty;
                     apellidoMError = apellidoMaternoController.text.isEmpty;
+                    boletaError = boletaController.text.isEmpty;
                   });
 
                   final validFields =
-                      !nameError && !apellidoPError && !apellidoMError;
+                      !nameError &&
+                      !apellidoPError &&
+                      !apellidoMError &&
+                      !boletaError;
 
                   if (validFields) {
                     String nombre = nameController.text.trim();
                     String apellidoP = apellidoPaternoController.text.trim();
                     String apellidoM = apellidoMaternoController.text.trim();
+                    String boleta = boletaController.text.trim();
 
                     int rol = widget.email.contains("alumno") ? 1 : 2;
 
@@ -128,6 +156,7 @@ class _UserDataScreen extends State<UserDataScreen> {
                       apellidoM,
                       widget.contrasena,
                       rol,
+                      boleta,
                     );
                     Navigator.pushNamed(context, '/landingPage');
                   } else {
@@ -161,6 +190,7 @@ Future<void> registrarUsuario(
   String apellidoM,
   String contrasena,
   int rol,
+  String boleta,
 ) async {
   final url = Uri.parse('http://10.0.2.2:5000/registrar_usuario');
 
@@ -175,6 +205,7 @@ Future<void> registrarUsuario(
       'apellidoM': apellidoM,
       'contrasena': contrasena,
       'rol': rol,
+      'boleta': boleta,
     }),
   );
 }
