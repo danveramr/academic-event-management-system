@@ -21,6 +21,7 @@ class _StudentNotificationsState extends State<StudentNotifications> {
   void initState() {
     super.initState();
     _loadNotifications();
+    _markNotificationsAsRead();
   }
 
   Future<void> _loadNotifications() async {
@@ -53,6 +54,35 @@ class _StudentNotificationsState extends State<StudentNotifications> {
       }
     } catch (e) {
       debugPrint('Error en loadNotifications: $e');
+    }
+  }
+
+  Future<void> _markNotificationsAsRead() async {
+    token = await SessionService.token;
+
+    try {
+      if (token == null) {
+        throw Exception('Token no encontrado');
+      }
+
+      final url = Uri.parse('http://10.0.2.2:5000/notifications/markAsRead');
+
+      final response = await http.post(
+        url,
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final jsonData = json.decode(response.body);
+      } else if (response.statusCode == 401) {
+        // Token inválido o expirado
+        await SessionService.clear();
+        Navigator.pushReplacementNamed(context, '/login');
+      } else {
+        throw Exception('Error al marcar notificaciones como leidas');
+      }
+    } catch (e) {
+      debugPrint('Error en markAsRead: $e');
     }
   }
 

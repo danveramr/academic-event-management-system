@@ -226,6 +226,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         contraAlumnoController.text,
                       );*/
                       String email = emailController.text;
+
                       enviarToken(email);
 
                       Navigator.pushNamed(

@@ -114,39 +114,6 @@ def registrar_usuario():
         cursor.close()
         conn.close()
 
-@app.route('/changePassword', methods=['POST'])
-@token_required
-def changePassword(usuario_id):
-    data = request.get_json()
-    password = data.get('contrasena')
-
-    if not password:
-        return jsonify({'mensaje': 'Contraseña requerida'}), 400
-
-    salt = bcrypt.gensalt()
-    password_hashed = bcrypt.hashpw(
-        password.encode('utf-8'),
-        salt
-    ).decode('utf-8')
-
-    conn = get_db_connection()
-    cursor = conn.cursor()
-
-    try:
-        cursor.execute("""
-            UPDATE usuarios
-            SET contrasena = %s
-            WHERE id = %s
-        """, (password_hashed, usuario_id))
-
-        conn.commit()
-        return jsonify({'mensaje': 'Contraseña actualizada'}), 200
-
-    except mysql.connector.Error as err:
-        return jsonify({'error': str(err)}), 400
-    finally:
-        cursor.close()
-        conn.close()
 
 def generar_token(cantidad=6):
     caracteres = string.ascii_uppercase + string.digits
@@ -168,15 +135,18 @@ def enviar_token():
     ahora = datetime.now()
     expiracion = ahora + timedelta(minutes=15)
 
+    if tipo == 'recuperacion':
+        tipo_maped = 'reset_password'
+
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
 
         # Guardar token en BD
         cursor.execute("""
-            INSERT INTO verificacion_tokens (correo, token, fecha_generacion, expira_en)
-            VALUES (%s, %s, %s, %s)
-        """, (correo_destino, token, ahora, expiracion,))
+            INSERT INTO verificacion_tokens (correo, token, fecha_generacion, expira_en, tipo)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (correo_destino, token, ahora, expiracion, tipo_maped,))
         conn.commit()
 
         # Enviar correo
@@ -262,7 +232,6 @@ def enviar_token():
         cursor.close()
         conn.close()
 
-
 @app.route('/validar_token', methods=['POST'])
 def validar_token():
     data = request.get_json()
@@ -288,23 +257,98 @@ def validar_token():
         if datetime.now() > resultado['expira_en']:
             return jsonify({'error': 'Token expirado'}), 410
 
-        # Marcar token como usado
-        cursor.execute("""
-            UPDATE verificacion_tokens
-            SET usado = 1
-            WHERE id = %s
-        """, (resultado['id'],))
-        conn.commit()
+        # 🔹 CASO 1: REGISTRO
+        if resultado['tipo'] == 'registro':
+            cursor.execute("""
+                UPDATE verificacion_tokens
+                SET usado = 1
+                WHERE id = %s
+            """, (resultado['id'],))
+            conn.commit()
 
-        return jsonify({'mensaje': 'Token válido'}), 200
+            return jsonify({'mensaje': 'Cuenta verificada'}), 200
+
+        # 🔹 CASO 2: RESET PASSWORD
+        if resultado['tipo'] == 'reset_password':
+
+            cursor.execute("""
+                UPDATE verificacion_tokens
+                SET usado = 1
+                WHERE id = %s
+            """, (resultado['id'],))
+            conn.commit()
+
+            payload = {
+                'correo': correo,
+                'token_id': resultado['id'],
+                'type': 'password_reset',
+                'exp': datetime.now(timezone.utc) + timedelta(minutes=10)
+            }
+
+            reset_jwt = jwt.encode(payload, SECRET_KEY, algorithm='HS256')
+
+            return jsonify({
+                'reset_token': reset_jwt
+            }), 200
+
+        return jsonify({'error': 'Tipo de token inválido'}), 400
 
     except Exception as e:
         print(f"Error al validar token: {e}")
-        return jsonify({'error': 'Error interno al validar token'}), 500
+        return jsonify({'error': 'Error interno'}), 500
 
     finally:
         cursor.close()
         conn.close()
+
+@app.route('/reset_password', methods=['POST'])
+def reset_password():
+    auth_header = request.headers.get('Authorization')
+
+    if not auth_header:
+        return jsonify({'error': 'Token requerido'}), 401
+
+    token = auth_header.split(" ")[1]
+
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=['HS256'])
+
+        if payload.get('type') != 'password_reset':
+            return jsonify({'error': 'Token inválido'}), 401
+
+        new_password = request.json.get('new_password')
+        if not new_password:
+            return jsonify({'error': 'Contraseña requerida'}), 400
+        
+        salt = bcrypt.gensalt()
+        new_password_hashed = bcrypt.hashpw(
+            new_password.encode('utf-8'),
+            salt
+        ).decode('utf-8')
+
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        # 🔹 Cambiar contraseña
+        cursor.execute("""
+            UPDATE usuarios SET contrasena = %s WHERE correo = %s
+        """, (new_password_hashed, payload['correo']))
+
+        # 🔹 Marcar token como usado
+        #cursor.execute("""
+         #   UPDATE verificacion_tokens SET usado = 1 WHERE id = %s
+        #""", (payload['token_id'],))
+
+        conn.commit()
+
+        return jsonify({'mensaje': 'Contraseña actualizada'}), 200
+
+    except jwt.ExpiredSignatureError:
+        return jsonify({'error': 'Token expirado'}), 401
+    except jwt.InvalidTokenError:
+        return jsonify({'error': 'Token inválido'}), 401
+
 
 SECRET_KEY = 'clave_secreta_smtp'
 
@@ -749,6 +793,48 @@ def get_profile_image(usuario_id):
     except mysql.connector.Error as err:
         return jsonify({'error': str(err)}), 500
 
+    finally:
+        cursor.close()
+        conn.close()
+
+@app.route('/notifications/unreadCount', methods=['GET'])
+@token_required
+def unread_notifications_count(usuario_id):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("""
+            SELECT COUNT(*) 
+            FROM notificaciones
+            WHERE usuario_id = %s AND leida = 0
+        """, (usuario_id,))
+
+        count = cursor.fetchone()[0]
+
+        return jsonify({'unread': count}), 200
+
+    except Exception as e:
+        return jsonify({'error': 'Error obteniendo notificaciones'}), 500
+    finally:
+        cursor.close()
+        conn.close()
+
+@app.route('/notifications/markAsRead', methods=['POST'])
+@token_required
+def mark_notifications_as_read(usuario_id):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("""
+            UPDATE notificaciones
+            SET leida = 1
+            WHERE usuario_id = %s AND leida = 0
+        """, (usuario_id,))
+
+        conn.commit()
+        return jsonify({'mensaje': 'Notificaciones marcadas como leídas'}), 200
     finally:
         cursor.close()
         conn.close()

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:event_zone/core/colors.dart';
+import 'package:event_zone/services/notification_service.dart';
 import 'package:event_zone/services/session_service.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -16,6 +17,7 @@ class EventCard extends StatefulWidget {
   final String place;
   final String organizer;
   final String image;
+  final VoidCallback onNotificationChanged;
 
   const EventCard({
     super.key,
@@ -27,6 +29,7 @@ class EventCard extends StatefulWidget {
     required this.organizer,
     required this.image,
     required this.idEvent,
+    required this.onNotificationChanged,
   });
 
   @override
@@ -238,6 +241,7 @@ class _EventCardState extends State<EventCard> {
 
                                   if (response) {
                                     _generateNotification();
+                                    widget.onNotificationChanged();
                                   }
                                 },
                                 style: ElevatedButton.styleFrom(

@@ -79,8 +79,12 @@ class App extends StatelessWidget {
         }
 
         if (settings.name == '/recoverAccount') {
-          //final args = settings.arguments as Map<String, dynamic>;
-          return MaterialPageRoute(builder: (context) => RecoverAccount());
+          final args = settings.arguments as Map<String, dynamic>;
+
+          return MaterialPageRoute(
+            builder: (context) =>
+                RecoverAccount(resetToken: args['resetToken']),
+          );
         }
         if (settings.name == '/userInfo') {
           final args = settings.arguments as Map<String, dynamic>;

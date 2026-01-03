@@ -1,10 +1,31 @@
 import 'dart:convert';
+import 'package:event_zone/services/notification_service.dart';
 import 'package:event_zone/services/session_service.dart';
 import 'package:event_zone/widgets/drawer.dart';
 import 'package:event_zone/widgets/event_card.dart';
 import 'package:event_zone/widgets/searchbar.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+
+final List<String> eventInterests = [
+  '📚 Académicos',
+  '🎭 Culturales / Artísticos',
+  '🏅 Reconocimientos y Ceremonias',
+  '🏫 Eventos Escolares Generales',
+  '🎉 Sociales / Recreativos',
+  '🏆 Deportivos',
+];
+//Mapa para obtener id
+final Map<String, int> eventInterestsMap = {
+  '📚 Académicos': 1,
+  '🎭 Culturales / Artísticos': 2,
+  '🏅 Reconocimientos y Ceremonias': 3,
+  '🏫 Eventos Escolares Generales': 4,
+  '🎉 Sociales / Recreativos': 5,
+  '🏆 Deportivos': 6,
+};
+
+final List<String> places = ['📍Auditorio', '📍Sala 14', '📍Explanada'];
 
 class StudentModule extends StatefulWidget {
   const StudentModule({super.key});
@@ -16,9 +37,16 @@ class StudentModule extends StatefulWidget {
 class _StudentModuleState extends State<StudentModule> {
   List<dynamic> events = [];
   List<dynamic> filteredEvents = [];
+  List<String> selectedCategories = [];
+  List<String> selectedPlaces = [];
+  DateTime? selectedDate;
+  String currentQuery = '';
   bool loading = true;
   bool error = false;
   String? token;
+
+  int unreadNotifications = 0;
+  bool isLoadingNotifications = true;
 
   @override
   void initState() {
@@ -29,6 +57,7 @@ class _StudentModuleState extends State<StudentModule> {
   Future<void> _init() async {
     token = await SessionService.token;
     await fetchEvents();
+    await _fetchUnreadNotifications();
   }
 
   Future<void> fetchEvents() async {
@@ -37,7 +66,7 @@ class _StudentModuleState extends State<StudentModule> {
 
       final response = await http.get(
         url,
-        headers: token != null ? {'Authorization': 'Bearer $token'} : null,
+        headers: {if (token != null) 'Authorization': 'Bearer $token'},
       );
 
       if (response.statusCode == 200) {
@@ -62,16 +91,90 @@ class _StudentModuleState extends State<StudentModule> {
   }
 
   void _filterEvents(String query) {
-    final q = query.trim().toLowerCase();
+    currentQuery = query.trim();
+    final q = currentQuery.toLowerCase();
     setState(() {
-      if (q.isEmpty) {
-        filteredEvents = List.from(events);
-      } else {
-        filteredEvents = events.where((e) {
-          final name = (e?["nombre"] ?? '').toString().toLowerCase();
-          return name.contains(q);
-        }).toList();
-      }
+      filteredEvents = events.where((e) {
+        final name = (e?["nombre"] ?? '').toString().toLowerCase();
+        final matchesQuery = q.isEmpty || name.contains(q);
+
+        // Categories filter
+        var matchesCategory = true;
+        if (selectedCategories.isNotEmpty) {
+          final selectedIds = selectedCategories
+              .map((label) => eventInterestsMap[label])
+              .whereType<int>()
+              .toList();
+          if (selectedIds.isNotEmpty) {
+            final cat = e["categoria"];
+            if (cat == null) {
+              matchesCategory = false;
+            } else if (cat is int) {
+              matchesCategory = selectedIds.contains(cat);
+            } else {
+              final catInt = int.tryParse(cat.toString());
+              if (catInt != null) {
+                matchesCategory = selectedIds.contains(catInt);
+              } else {
+                matchesCategory = selectedIds
+                    .map((id) => id.toString())
+                    .any((s) => cat.toString().toLowerCase().contains(s));
+              }
+            }
+          }
+        }
+
+        // Places filter
+        var matchesPlace = true;
+        if (selectedPlaces.isNotEmpty) {
+          final lugar = (e["lugar"] ?? '').toString().toLowerCase();
+          final placeKeys = selectedPlaces
+              .map((p) => p.replaceAll('📍', '').toLowerCase().trim())
+              .toList();
+          matchesPlace = placeKeys.any((p) => lugar.contains(p));
+        }
+
+        // Date filter
+        var matchesDate = true;
+        if (selectedDate != null) {
+          try {
+            final eventDate = DateTime.parse(e["fecha"].toString());
+            matchesDate = eventDate.year == selectedDate!.year &&
+                eventDate.month == selectedDate!.month &&
+                eventDate.day == selectedDate!.day;
+          } catch (_) {
+            matchesDate = false;
+          }
+        }
+
+        return matchesQuery && matchesCategory && matchesPlace && matchesDate;
+      }).toList();
+    });
+  }
+
+  /// Apply filters coming from the FilterBottomSheet and re-run filtering.
+  void applyFilterSelection(FilterSelection f) {
+    setState(() {
+      selectedCategories = List.from(f.categories);
+      selectedPlaces = List.from(f.locations);
+      selectedDate = f.date;
+    });
+    _filterEvents(currentQuery);
+  }
+
+  Future<void> _fetchUnreadNotifications() async {
+    final count = await NotificationService.fetchUnreadCount();
+    if (!mounted) return;
+    setState(() {
+      unreadNotifications = count;
+    });
+  }
+
+  Future<void> refreshUnreadNotifications() async {
+    final count = await NotificationService.fetchUnreadCount();
+    if (!mounted) return;
+    setState(() {
+      unreadNotifications = count;
     });
   }
 
@@ -109,9 +212,13 @@ class _StudentModuleState extends State<StudentModule> {
                     },
                   ),
                   IconButton(
-                    icon: notificationIconWithBadge(),
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/studentNotifications');
+                    icon: notificationIconWithBadge(unreadNotifications),
+                    onPressed: () async {
+                      await Navigator.pushNamed(
+                        context,
+                        '/studentNotifications',
+                      );
+                      _fetchUnreadNotifications();
                     },
                   ),
                 ],
@@ -155,6 +262,7 @@ class _StudentModuleState extends State<StudentModule> {
                       place: e["lugar"],
                       organizer: e["id_organizador"].toString(),
                       image: e["imagen"] ?? "",
+                      onNotificationChanged: refreshUnreadNotifications,
                     );
                   }, childCount: filteredEvents.length),
                 ),
@@ -191,13 +299,18 @@ class _SearchBarDelegate extends SliverPersistentHeaderDelegate {
         color: appBarTheme.backgroundColor,
         elevation: overlapsContent ? 4 : 0,
         surfaceTintColor: appBarTheme.surfaceTintColor,
-        child: SearchBar2(
-          onChanged: (q) {
-            final state = context
-                .findAncestorStateOfType<_StudentModuleState>();
-            state?._filterEvents(q);
-          },
-        ),
+        child: Builder(builder: (contextInner) {
+          final state = contextInner.findAncestorStateOfType<_StudentModuleState>();
+          return SearchBar2(
+            onChanged: (q) => state?._filterEvents(q),
+            currentFilters: FilterSelection(
+              categories: state?.selectedCategories,
+              locations: state?.selectedPlaces,
+              date: state?.selectedDate,
+            ),
+            onFiltersApplied: (f) => state?.applyFilterSelection(f),
+          );
+        }),
       ),
     );
   }
@@ -208,30 +321,31 @@ class _SearchBarDelegate extends SliverPersistentHeaderDelegate {
 
 // ================= NOTIFICATION ICON =================
 
-Widget notificationIconWithBadge() {
+Widget notificationIconWithBadge(int unreadNotifications) {
   return Stack(
     clipBehavior: Clip.none,
     children: [
       const Icon(Icons.notifications, size: 26),
-      Positioned(
-        right: -2,
-        top: -2,
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: const BoxDecoration(
-            color: Colors.red,
-            shape: BoxShape.circle,
-          ),
-          child: const Text(
-            '3',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
+      if (unreadNotifications > 0)
+        Positioned(
+          right: -2,
+          top: -2,
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: const BoxDecoration(
+              color: Colors.red,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              unreadNotifications.toString(),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ),
-      ),
     ],
   );
 }

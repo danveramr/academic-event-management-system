@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:event_zone/core/colors.dart';
+import 'package:event_zone/screens/modules/student/student.dart';
 import 'package:event_zone/services/session_service.dart';
 import 'package:event_zone/widgets/drawer.dart';
 // import 'package:event_zone/widgets/interest.dart';
@@ -32,23 +33,6 @@ class _StudentProfileState extends State<StudentProfile> {
   final boletaController = TextEditingController();
 
   // Opciones disponibles en el popup
-  final List<String> eventInterests = [
-    '📚 Académicos',
-    '🎭 Culturales / Artísticos',
-    '🏅 Reconocimientos y Ceremonias',
-    '🏫 Eventos Escolares Generales',
-    '🎉 Sociales / Recreativos',
-    '🏆 Deportivos',
-  ];
-  //Mapa para obtener id
-  final Map<String, int> eventInterestsMap = {
-    '📚 Académicos': 1,
-    '🎭 Culturales / Artísticos': 2,
-    '🏅 Reconocimientos y Ceremonias': 3,
-    '🏫 Eventos Escolares Generales': 4,
-    '🎉 Sociales / Recreativos': 5,
-    '🏆 Deportivos': 6,
-  };
 
   // Intereses que ya muestra el perfil (lista editable)
   List<String> userInterests = [];

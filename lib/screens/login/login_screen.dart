@@ -135,7 +135,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: () {
                   Navigator.pushNamed(
                     context,
-                    '/recoverAccount',
+                    '/forgottenPassword',
                   ); //modificar despues
                 },
                 child: Text('¿Olvidaste tu contraseña?'),

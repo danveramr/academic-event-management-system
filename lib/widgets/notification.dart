@@ -24,21 +24,24 @@ class Notification2 extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: AppColors.primary,
+      child: InkWell(
+        onTap: () {},
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: AppColors.primary,
 
-          //borderRadius: BorderRadius.circular(8),
-          border: BoxBorder.all(color: Colors.black),
-        ),
-        child: ListTile(
-          title: Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            //borderRadius: BorderRadius.circular(8),
+            border: BoxBorder.all(color: Colors.black),
           ),
-          subtitle: description != null ? Text(description!) : null,
-          trailing: Text(_formatTime(createdAt)),
+          child: ListTile(
+            title: Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: description != null ? Text(description!) : null,
+            trailing: Text(_formatTime(createdAt)),
+          ),
         ),
       ),
     );
