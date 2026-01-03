@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:event_zone/core/colors.dart';
+import 'package:event_zone/l10n/app_localizations.dart';
 import 'package:event_zone/services/session_service.dart';
 import 'package:event_zone/widgets/drawer.dart';
 import 'package:event_zone/widgets/my_event.dart';
@@ -61,15 +63,17 @@ class _StudentEventsState extends State<StudentEvents> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.primary,
       appBar: AppBar(
+        backgroundColor: AppColors.primary,
         title: numEvents == 0
             ? Text(
-                '¡Explora y participa en eventos!',
+                AppLocalizations.of(context)!.noEventsTitle,
                 style: TextStyle(fontSize: 18),
                 textAlign: TextAlign.center,
               )
             : Text(
-                '¡Disfruta de tus próximos eventos!',
+                AppLocalizations.of(context)!.eventsTitle,
                 style: TextStyle(fontSize: 18),
                 textAlign: TextAlign.center,
               ),
@@ -96,16 +100,24 @@ class _StudentEventsState extends State<StudentEvents> {
                     }
                   }
                   return Event(
+                    idEvent: n['evento_id'],
                     title: n['nombre'] ?? '',
                     date: dt,
                     hour: time,
                     place: n['lugar'],
                   );
                 }
+
+                // Footer or end of list
+                return const SizedBox.shrink();
               },
             ),
 
-      drawer: StudentDrawer(),
+      drawer: Builder(
+        builder: (context) {
+          return StudentDrawer();
+        },
+      ),
     );
   }
 }

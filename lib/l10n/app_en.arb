@@ -1,0 +1,38 @@
+{
+  "@@locale": "en",
+  "drawerTitle1": "Home",
+  "@drawerTitle1": {},
+  "drawerTitle2": "My Events",
+  "@drawerTitle2": {},
+  "drawerTitle3": "Profile",
+  "@drawerTitle3": {},
+  "drawerTitle4": "Settings",
+  "@drawerTitle4": {},
+  "drawerTitle5": "Log out",
+  "@drawerTitle5": {},
+  "drawerTitle6": "Create event",
+  "@drawerTitle6": {},
+  "drawerTitle7": "Manage events",
+  "@drawerTitle7": {},
+  
+  "logoutConfirm": "Are you sure you want to log out?",
+"@logoutConfirm": {},
+"cancel": "Cancel",
+"@cancel": {},
+"confirm": "Confirm",
+"@confirm": {},
+  
+  "homeTitle": "Upcoming events!",
+  "@homeTitle": {},
+  "eventsTitle": "Enjoy your upcoming events!",
+  "@eventsTitle": {},
+  "noEventsTitle": "Explore and participate in events!",
+  "@noEventsTitle": {},
+  "searchbar": "Find an event",
+  "@searchbar": {},
+
+  "darkMode": "Dark mode",
+  "@darkMode": {},
+  "language": "Select language",
+  "@language": {}
+}

@@ -1,3 +1,4 @@
+import 'package:event_zone/l10n/app_localizations.dart';
 import 'package:event_zone/preferences/preferences_keys.dart';
 import 'package:event_zone/providers/theme_provider.dart';
 import 'package:event_zone/widgets/drawer.dart';
@@ -111,7 +112,11 @@ class _SettingsViewState extends State<SettingsView> {
           ),
         ],
       ),
-      drawer: StudentDrawer(),
+      drawer: Builder(
+        builder: (context) {
+          return StudentDrawer();
+        },
+      ),
     );
   }
 }

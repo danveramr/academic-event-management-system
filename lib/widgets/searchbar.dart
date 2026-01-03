@@ -1,9 +1,15 @@
 import 'package:event_zone/core/colors.dart';
+import 'package:event_zone/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:event_zone/screens/modules/student/student.dart';
 
 class SearchBar2 extends StatefulWidget {
-  const SearchBar2({super.key, this.onChanged, this.currentFilters, this.onFiltersApplied});
+  const SearchBar2({
+    super.key,
+    this.onChanged,
+    this.currentFilters,
+    this.onFiltersApplied,
+  });
 
   final ValueChanged<String>? onChanged;
   final FilterSelection? currentFilters;
@@ -42,9 +48,7 @@ class _SearchBar2State extends State<SearchBar2> {
                     isScrollControlled: true,
                     builder: (_) => SizedBox(
                       height: MediaQuery.of(context).size.height * 0.83,
-                      child: FilterBottomSheet(
-                        initial: widget.currentFilters,
-                      ),
+                      child: FilterBottomSheet(initial: widget.currentFilters),
                     ),
                   ).then((filters) {
                     if (filters != null) {
@@ -63,7 +67,7 @@ class _SearchBar2State extends State<SearchBar2> {
                     decoration: InputDecoration(
                       isDense: true,
                       prefixIcon: const Icon(Icons.search, size: 18),
-                      hintText: 'Busca un evento',
+                      hintText: AppLocalizations.of(context)!.searchbar,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(6),
                       ),
@@ -89,9 +93,12 @@ class FilterSelection {
   final List<String> locations;
   final DateTime? date;
 
-  FilterSelection({List<String>? categories, List<String>? locations, this.date})
-      : categories = categories ?? [],
-        locations = locations ?? [];
+  FilterSelection({
+    List<String>? categories,
+    List<String>? locations,
+    this.date,
+  }) : categories = categories ?? [],
+       locations = locations ?? [];
 }
 
 class FilterBottomSheet extends StatefulWidget {
@@ -135,38 +142,32 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                         selectedPlaces: selectedPlaces,
                         selectedDate: selectedDate,
                         onOpenCategories: (ctx) async {
-                          final result = await Navigator.of(ctx).push<List<String>>(
-                            MaterialPageRoute(
-                              builder: (c) => _CategoriesScreen(
-                                initialSelected: selectedCategories,
-                              ),
-                            ),
-                          );
+                          final result = await Navigator.of(ctx)
+                              .push<List<String>>(
+                                MaterialPageRoute(
+                                  builder: (c) => _CategoriesScreen(
+                                    initialSelected: selectedCategories,
+                                  ),
+                                ),
+                              );
                           if (result != null) {
                             setState(() => selectedCategories = result);
                           }
                         },
                         onOpenLocation: (ctx) async {
-                          final result = await Navigator.of(ctx).push<List<String>>(
-                            MaterialPageRoute(
-                              builder: (c) => _LocationScreen(
-                                initialSelected: selectedPlaces,
-                              ),
-                            ),
-                          );
+                          final result = await Navigator.of(ctx)
+                              .push<List<String>>(
+                                MaterialPageRoute(
+                                  builder: (c) => _LocationScreen(
+                                    initialSelected: selectedPlaces,
+                                  ),
+                                ),
+                              );
                           if (result != null) {
                             setState(() => selectedPlaces = result);
                           }
                         },
                         onDateChanged: (d) => setState(() => selectedDate = d),
-                        onApply: () {
-                          final filters = FilterSelection(
-                            categories: List.from(selectedCategories),
-                            locations: List.from(selectedPlaces),
-                            date: selectedDate,
-                          );
-                          Navigator.of(context, rootNavigator: true).pop(filters);
-                        },
                         onReset: () {
                           setState(() {
                             selectedCategories.clear();
@@ -195,7 +196,6 @@ class _FilterMain extends StatelessWidget {
   final Future<void> Function(BuildContext) onOpenCategories;
   final Future<void> Function(BuildContext) onOpenLocation;
   final ValueChanged<DateTime> onDateChanged;
-  final VoidCallback onApply;
   final VoidCallback onReset;
 
   const _FilterMain({
@@ -205,7 +205,6 @@ class _FilterMain extends StatelessWidget {
     required this.onOpenCategories,
     required this.onOpenLocation,
     required this.onDateChanged,
-    required this.onApply,
     required this.onReset,
   });
 
@@ -369,7 +368,14 @@ class _FilterMain extends StatelessWidget {
                 _ActionButton(
                   label: 'Aplicar filtros',
                   color: AppColors.filter,
-                  onPressed: onApply,
+                  onPressed: () {
+                    final filters = FilterSelection(
+                      categories: List.from(selectedCategories),
+                      locations: List.from(selectedPlaces),
+                      date: selectedDate,
+                    );
+                    Navigator.of(context, rootNavigator: true).pop(filters);
+                  },
                 ),
               ],
             ),
@@ -383,7 +389,8 @@ class _FilterMain extends StatelessWidget {
 class _CategoriesScreen extends StatefulWidget {
   final List<String> initialSelected;
 
-  const _CategoriesScreen({Key? key, this.initialSelected = const []}) : super(key: key);
+  const _CategoriesScreen({Key? key, this.initialSelected = const []})
+    : super(key: key);
 
   @override
   State<_CategoriesScreen> createState() => _CategoriesScreenState();
@@ -449,13 +456,16 @@ class _CategoriesScreenState extends State<_CategoriesScreen> {
                               ? Colors.blue.withOpacity(0.12)
                               : Colors.transparent,
                           border: Border.all(
-                            color: isSelected ? Colors.blue : Colors.grey.shade300,
+                            color: isSelected
+                                ? Colors.blue
+                                : Colors.grey.shade300,
                           ),
                         ),
                         child: Row(
                           children: [
                             Expanded(child: Text(item)),
-                            if (isSelected) const Icon(Icons.check, color: Colors.blue),
+                            if (isSelected)
+                              const Icon(Icons.check, color: Colors.blue),
                           ],
                         ),
                       ),
@@ -474,7 +484,8 @@ class _CategoriesScreenState extends State<_CategoriesScreen> {
 class _LocationScreen extends StatefulWidget {
   final List<String> initialSelected;
 
-  const _LocationScreen({Key? key, this.initialSelected = const []}) : super(key: key);
+  const _LocationScreen({Key? key, this.initialSelected = const []})
+    : super(key: key);
 
   @override
   State<_LocationScreen> createState() => _LocationScreenState();
@@ -540,13 +551,16 @@ class _LocationScreenState extends State<_LocationScreen> {
                               ? Colors.blue.withOpacity(0.12)
                               : Colors.transparent,
                           border: Border.all(
-                            color: isSelected ? Colors.blue : Colors.grey.shade300,
+                            color: isSelected
+                                ? Colors.blue
+                                : Colors.grey.shade300,
                           ),
                         ),
                         child: Row(
                           children: [
                             Expanded(child: Text(item)),
-                            if (isSelected) const Icon(Icons.check, color: Colors.blue),
+                            if (isSelected)
+                              const Icon(Icons.check, color: Colors.blue),
                           ],
                         ),
                       ),

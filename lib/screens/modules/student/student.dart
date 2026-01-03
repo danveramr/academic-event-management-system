@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:event_zone/l10n/app_localizations.dart';
 import 'package:event_zone/services/notification_service.dart';
 import 'package:event_zone/services/session_service.dart';
 import 'package:event_zone/widgets/drawer.dart';
@@ -37,16 +38,19 @@ class StudentModule extends StatefulWidget {
 class _StudentModuleState extends State<StudentModule> {
   List<dynamic> events = [];
   List<dynamic> filteredEvents = [];
+
   List<String> selectedCategories = [];
   List<String> selectedPlaces = [];
   DateTime? selectedDate;
+
   String currentQuery = '';
   bool loading = true;
   bool error = false;
+  bool noEvents = false;
+
   String? token;
 
   int unreadNotifications = 0;
-  bool isLoadingNotifications = true;
 
   @override
   void initState() {
@@ -60,6 +64,7 @@ class _StudentModuleState extends State<StudentModule> {
     await _fetchUnreadNotifications();
   }
 
+  // ===================== EVENTS =====================
   Future<void> fetchEvents() async {
     try {
       final url = Uri.parse('http://10.0.2.2:5000/showEvents');
@@ -72,8 +77,13 @@ class _StudentModuleState extends State<StudentModule> {
       if (response.statusCode == 200) {
         final jsonData = json.decode(response.body);
         setState(() {
-          events = jsonData["events"];
+          events = jsonData["events"] ?? [];
           filteredEvents = List.from(events);
+          loading = false;
+        });
+      } else if (response.statusCode == 204) {
+        setState(() {
+          noEvents = true;
           loading = false;
         });
       } else {
@@ -82,7 +92,8 @@ class _StudentModuleState extends State<StudentModule> {
           loading = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error cargando eventos: $e');
       setState(() {
         error = true;
         loading = false;
@@ -90,56 +101,58 @@ class _StudentModuleState extends State<StudentModule> {
     }
   }
 
+  // ===================== FILTERS =====================
   void _filterEvents(String query) {
     currentQuery = query.trim();
     final q = currentQuery.toLowerCase();
+
     setState(() {
       filteredEvents = events.where((e) {
-        final name = (e?["nombre"] ?? '').toString().toLowerCase();
+        final name = (e["nombre"] ?? '').toString().toLowerCase();
         final matchesQuery = q.isEmpty || name.contains(q);
 
-        // Categories filter
-        var matchesCategory = true;
+        // Categorías
+        bool matchesCategory = true;
         if (selectedCategories.isNotEmpty) {
-          final selectedIds = selectedCategories
-              .map((label) => eventInterestsMap[label])
-              .whereType<int>()
-              .toList();
-          if (selectedIds.isNotEmpty) {
-            final cat = e["categoria"];
-            if (cat == null) {
-              matchesCategory = false;
-            } else if (cat is int) {
-              matchesCategory = selectedIds.contains(cat);
+          final cat = e["categoria"];
+          if (cat == null) {
+            matchesCategory = false;
+          } else {
+            // Try to match by id (if categories are stored as ids) or by label
+            final selectedIds = selectedCategories
+                .map((s) => eventInterestsMap[s])
+                .whereType<int>()
+                .toSet();
+            final catInt = int.tryParse(cat.toString());
+            if (selectedIds.isNotEmpty && catInt != null) {
+              matchesCategory = selectedIds.contains(catInt);
             } else {
-              final catInt = int.tryParse(cat.toString());
-              if (catInt != null) {
-                matchesCategory = selectedIds.contains(catInt);
-              } else {
-                matchesCategory = selectedIds
-                    .map((id) => id.toString())
-                    .any((s) => cat.toString().toLowerCase().contains(s));
-              }
+              matchesCategory = selectedCategories.contains(cat.toString());
             }
           }
         }
 
-        // Places filter
-        var matchesPlace = true;
+        // Lugares
+        bool matchesPlace = true;
         if (selectedPlaces.isNotEmpty) {
           final lugar = (e["lugar"] ?? '').toString().toLowerCase();
-          final placeKeys = selectedPlaces
-              .map((p) => p.replaceAll('📍', '').toLowerCase().trim())
-              .toList();
-          matchesPlace = placeKeys.any((p) => lugar.contains(p));
+          matchesPlace = selectedPlaces.any((p) {
+            // Normalize selections like '📍Auditorio' -> 'auditorio'
+            final normalized = p
+                .replaceAll(RegExp(r"[^\w\s]"), '')
+                .toLowerCase()
+                .trim();
+            return lugar.contains(normalized);
+          });
         }
 
-        // Date filter
-        var matchesDate = true;
+        // Fecha
+        bool matchesDate = true;
         if (selectedDate != null) {
           try {
-            final eventDate = DateTime.parse(e["fecha"].toString());
-            matchesDate = eventDate.year == selectedDate!.year &&
+            final eventDate = DateTime.parse(e["fecha"]);
+            matchesDate =
+                eventDate.year == selectedDate!.year &&
                 eventDate.month == selectedDate!.month &&
                 eventDate.day == selectedDate!.day;
           } catch (_) {
@@ -152,7 +165,6 @@ class _StudentModuleState extends State<StudentModule> {
     });
   }
 
-  /// Apply filters coming from the FilterBottomSheet and re-run filtering.
   void applyFilterSelection(FilterSelection f) {
     setState(() {
       selectedCategories = List.from(f.categories);
@@ -162,31 +174,33 @@ class _StudentModuleState extends State<StudentModule> {
     _filterEvents(currentQuery);
   }
 
+  // ===================== NOTIFICATIONS =====================
   Future<void> _fetchUnreadNotifications() async {
     final count = await NotificationService.fetchUnreadCount();
     if (!mounted) return;
-    setState(() {
-      unreadNotifications = count;
-    });
+    setState(() => unreadNotifications = count);
   }
 
   Future<void> refreshUnreadNotifications() async {
     final count = await NotificationService.fetchUnreadCount();
     if (!mounted) return;
-    setState(() {
-      unreadNotifications = count;
-    });
+    setState(() => unreadNotifications = count);
   }
 
+  // ===================== UI =====================
   @override
   Widget build(BuildContext context) {
     const appBarColor = Color.fromARGB(255, 173, 203, 228);
 
     return Scaffold(
-      drawer: StudentDrawer(),
+      drawer: Builder(
+        builder: (context) {
+          return StudentDrawer();
+        },
+      ),
       body: Stack(
         children: [
-          // ========= FONDO FIJO =========
+          // ===== FONDO =====
           Positioned.fill(
             child: Image.asset(
               'assets/images/fondoESCOM.jpeg',
@@ -194,15 +208,14 @@ class _StudentModuleState extends State<StudentModule> {
             ),
           ),
 
-          // ========= SCROLL =========
+          // ===== CONTENIDO =====
           CustomScrollView(
             slivers: [
               SliverAppBar(
                 pinned: true,
                 backgroundColor: appBarColor,
                 elevation: 4,
-                surfaceTintColor: appBarColor,
-                title: const Text('¡Próximos Eventos!'),
+                title: Text(AppLocalizations.of(context)!.homeTitle),
                 centerTitle: true,
                 actions: [
                   IconButton(
@@ -218,12 +231,14 @@ class _StudentModuleState extends State<StudentModule> {
                         context,
                         '/studentNotifications',
                       );
-                      _fetchUnreadNotifications();
+                      refreshUnreadNotifications();
+                      _init();
                     },
                   ),
                 ],
               ),
 
+              // SEARCH BAR
               // SEARCH BAR FIJA
               SliverPersistentHeader(
                 pinned: true,
@@ -246,12 +261,22 @@ class _StudentModuleState extends State<StudentModule> {
                     ),
                   ),
                 )
+              else if (noEvents)
+                const SliverFillRemaining(
+                  child: Center(
+                    child: Text(
+                      'No hay eventos disponibles',
+                      style: TextStyle(color: Colors.white, fontSize: 20),
+                    ),
+                  ),
+                )
               else
                 SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final e = filteredEvents[index];
+
                     return EventCard(
-                      idEvent: e["id_evento"],
+                      idEvent: e["id_evento"], // ✔ correcto
                       nameEvent: e["nombre"],
                       description: e["descripcion"],
                       date: DateTime.parse(e["fecha"]),
@@ -261,7 +286,6 @@ class _StudentModuleState extends State<StudentModule> {
                       ),
                       place: e["lugar"],
                       organizer: e["id_organizador"].toString(),
-                      image: e["imagen"] ?? "",
                       onNotificationChanged: refreshUnreadNotifications,
                     );
                   }, childCount: filteredEvents.length),
@@ -299,24 +323,28 @@ class _SearchBarDelegate extends SliverPersistentHeaderDelegate {
         color: appBarTheme.backgroundColor,
         elevation: overlapsContent ? 4 : 0,
         surfaceTintColor: appBarTheme.surfaceTintColor,
-        child: Builder(builder: (contextInner) {
-          final state = contextInner.findAncestorStateOfType<_StudentModuleState>();
-          return SearchBar2(
-            onChanged: (q) => state?._filterEvents(q),
-            currentFilters: FilterSelection(
-              categories: state?.selectedCategories,
-              locations: state?.selectedPlaces,
-              date: state?.selectedDate,
-            ),
-            onFiltersApplied: (f) => state?.applyFilterSelection(f),
-          );
-        }),
+        child: Builder(
+          builder: (contextInner) {
+            final state = contextInner
+                .findAncestorStateOfType<_StudentModuleState>();
+            return SearchBar2(
+              onChanged: (q) => state?._filterEvents(q),
+              currentFilters: FilterSelection(
+                categories: state?.selectedCategories,
+                locations: state?.selectedPlaces,
+                date: state?.selectedDate,
+              ),
+              onFiltersApplied: (f) => state?.applyFilterSelection(f),
+            );
+          },
+        ),
       ),
     );
   }
 
   @override
-  bool shouldRebuild(_) => false;
+  @override
+  bool shouldRebuild(_) => true;
 }
 
 // ================= NOTIFICATION ICON =================

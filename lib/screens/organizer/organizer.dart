@@ -1,3 +1,4 @@
+import 'package:event_zone/l10n/app_localizations.dart';
 import 'package:event_zone/widgets/drawer.dart';
 import 'package:flutter/material.dart';
 
@@ -15,7 +16,11 @@ class _OrganizerEventsState extends State<OrganizerEvents> {
       body: Column(
         children: [Center(child: Text('Organizer Create Events Module'))],
       ),
-      drawer: StudentDrawer(),
+      drawer: Builder(
+        builder: (context) {
+          return StudentDrawer();
+        },
+      ),
     );
   }
 }

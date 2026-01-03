@@ -1,7 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
-import 'package:event_zone/core/colors.dart';
-import 'package:event_zone/services/notification_service.dart';
+// imports trimmed: only keep what's used
 import 'package:event_zone/services/session_service.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -16,7 +16,6 @@ class EventCard extends StatefulWidget {
   final TimeOfDay hour;
   final String place;
   final String organizer;
-  final String image;
   final VoidCallback onNotificationChanged;
 
   const EventCard({
@@ -27,7 +26,6 @@ class EventCard extends StatefulWidget {
     required this.hour,
     required this.place,
     required this.organizer,
-    required this.image,
     required this.idEvent,
     required this.onNotificationChanged,
   });
@@ -39,6 +37,15 @@ class EventCard extends StatefulWidget {
 class _EventCardState extends State<EventCard> {
   bool viewMore = false;
   String? token;
+  Uint8List? _imageBytes;
+  bool _loadingImage = false;
+  // In-memory cache shared by all EventCard instances to avoid repeated requests
+  // Key: event id -> value: bytes (null means no image or forbidden)
+  static final Map<int, Uint8List?> _imageCache = {};
+  // Key: event id -> status code: 200, 403, 404, etc.
+  static final Map<int, int> _imageStatus = {};
+  // Key: event id -> pending future for ongoing request
+  static final Map<int, Future<void>> _loadingFutures = {};
 
   Future<void> _generateNotification() async {
     token = await SessionService.token;
@@ -60,8 +67,6 @@ class _EventCardState extends State<EventCard> {
       );
 
       if (response.statusCode == 200) {
-        final jsonData = json.decode(response.body);
-
         setState(() {});
       } else if (response.statusCode == 401) {
         // Token inválido o expirado
@@ -72,6 +77,110 @@ class _EventCardState extends State<EventCard> {
       }
     } catch (e) {
       debugPrint('Error en generateNotification: $e');
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEventImage();
+  }
+
+  Future<void> _loadEventImage() async {
+    final id = widget.idEvent;
+
+    // If we already have a cached status, use it (even if null image)
+    if (_imageCache.containsKey(id)) {
+      if (mounted) setState(() => _imageBytes = _imageCache[id]);
+      return;
+    }
+
+    // If a request for this id is already in progress, await it instead of spawning another
+    if (_loadingFutures.containsKey(id)) {
+      try {
+        await _loadingFutures[id];
+        if (mounted) setState(() => _imageBytes = _imageCache[id]);
+      } catch (_) {
+        // ignore errors here; fallback will be used
+      }
+      return;
+    }
+
+    // Start a new load and store the future so other instances can await it
+    final future = () async {
+      try {
+        if (mounted) setState(() => _loadingImage = true);
+        final t = await SessionService.token;
+        if (t == null) return;
+
+        final url = Uri.parse('http://10.0.2.2:5000/eventImage/$id');
+        final response = await http.get(
+          url,
+          headers: {'Authorization': 'Bearer $t'},
+        );
+
+        _imageStatus[id] = response.statusCode;
+
+        if (response.statusCode == 200) {
+          // If the server returns JSON (legacy), try to use imagen_base64
+          final contentType = response.headers['content-type'] ?? '';
+          if (contentType.contains('application/json')) {
+            try {
+              final jsonData = json.decode(response.body);
+              String? base64Str = jsonData['imagen_base64'] as String?;
+              debugPrint(
+                'eventImage($id) response contains base64: ${base64Str != null}',
+              );
+              if (base64Str != null && base64Str.isNotEmpty) {
+                final commaIndex = base64Str.indexOf(',');
+                if (commaIndex != -1)
+                  base64Str = base64Str.substring(commaIndex + 1);
+                final bytes = base64Decode(base64Str);
+                debugPrint(
+                  'eventImage($id) decoded image bytes: ${bytes.length}',
+                );
+                _imageCache[id] = bytes;
+                if (mounted) setState(() => _imageBytes = bytes);
+              } else {
+                _imageCache[id] = null;
+              }
+            } catch (e) {
+              debugPrint('eventImage($id) JSON parse/base64 decode error: $e');
+              _imageCache[id] = null;
+            }
+          } else {
+            // Assume binary body (raw image bytes)
+            final bytes = response.bodyBytes;
+            debugPrint('eventImage($id) binary image bytes: ${bytes.length}');
+            if (bytes.isNotEmpty) {
+              _imageCache[id] = bytes;
+              if (mounted) setState(() => _imageBytes = bytes);
+            } else {
+              _imageCache[id] = null;
+            }
+          }
+        } else if (response.statusCode == 401) {
+          await SessionService.clear();
+          if (mounted) Navigator.pushReplacementNamed(context, '/login');
+        } else if (response.statusCode == 403 || response.statusCode == 404) {
+          // cache no-image or forbidden so we avoid re-requesting while scrolling
+          _imageCache[id] = null;
+        } else {
+          // other errors: do not cache so transient errors can be retried later
+        }
+      } catch (e) {
+        debugPrint('Error cargando imagen del evento: $e');
+      } finally {
+        if (mounted) setState(() => _loadingImage = false);
+      }
+    }();
+
+    _loadingFutures[id] = future;
+
+    try {
+      await future;
+    } finally {
+      _loadingFutures.remove(id);
     }
   }
 
@@ -135,7 +244,18 @@ class _EventCardState extends State<EventCard> {
                       padding: const EdgeInsets.all(16.0),
                       child: Column(
                         children: [
-                          Image.asset('assets/images/Logo.png'),
+                          _loadingImage
+                              ? const Center(child: CircularProgressIndicator())
+                              : (_imageBytes != null
+                                    ? SizedBox(
+                                        width: 200,
+                                        height: 200,
+                                        child: Image.memory(
+                                          _imageBytes!,
+                                          //fit: BoxFit.cover,
+                                        ),
+                                      )
+                                    : Image.asset('assets/images/Logo.png')),
                           SizedBox(height: 20),
                           Divider(color: Colors.black),
                           SizedBox(

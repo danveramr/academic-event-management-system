@@ -1,0 +1,40 @@
+{
+  "@@locale": "es",
+  "drawerTitle1": "Inicio",
+  "@drawerTitle1": {},
+  "drawerTitle2": "Mis Eventos",
+  "@drawerTitle2": {},
+  "drawerTitle3": "Perfil",
+  "@drawerTitle3": {},
+  "drawerTitle4": "Configuración",
+  "@drawerTitle4": {},
+  "drawerTitle5": "Cerrar sesión",
+  "@drawerTitle5": {},
+   "drawerTitle6": "Crear evento",
+  "@drawerTitle6": {},
+  "drawerTitle7": "Gestionar eventos",
+  "@drawerTitle7": {},
+ 
+
+
+  "logoutConfirm": "¿Estás seguro que quieres cerrar la sesión?",
+"@logoutConfirm": {},
+"cancel": "Cancelar",
+"@cancel": {},
+"confirm": "Confirmar",
+"@confirm": {},
+  
+  "homeTitle": "¡Próximos eventos!",
+  "@homeTitle": {},
+  "eventsTitle": "¡Disfruta de tus próximos eventos!",
+  "@eventsTitle": {},
+  "noEventsTitle": "¡Explora y participa en eventos!",
+  "@noEventsTitle": {},
+  "searchbar": "Busca un evento",
+  "@searchbar": {},
+
+  "darkMode": "Modo obscuro",
+  "@darkMode": {},
+  "language": "Seleccionar idioma",
+  "@language": {}
+}

@@ -1,3 +1,4 @@
+import 'package:event_zone/providers/local_provider.dart';
 import 'package:event_zone/providers/theme_provider.dart';
 import 'package:event_zone/screens/QR_scanner_screen.dart';
 import 'package:event_zone/screens/forgotten_password/forgotten_password_email.dart';
@@ -13,16 +14,24 @@ import 'package:event_zone/screens/modules/student/student_notifications_screen.
 import 'package:event_zone/screens/modules/student/student_profile_screen.dart';
 import 'package:event_zone/screens/onboarding_page_screen.dart';
 import 'package:event_zone/screens/landing_page_screen.dart';
-import 'package:event_zone/screens/settings_screen.dart';
 import 'package:event_zone/screens/sign_up/credentials_screen.dart';
 import 'package:event_zone/screens/sign_up/token_screen.dart';
 import 'package:event_zone/screens/sign_up/user_data_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+// removed unused imports: settings_screen, services, flutter_localizations
+import 'package:event_zone/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
 void main() {
-  runApp(const App());
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => LocaleProvider()),
+      ],
+      child: const App(),
+    ),
+  );
 }
 
 //const backgroundImage = 'assets/fullscreen.jpg';
@@ -32,14 +41,19 @@ class App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    SystemChrome.setSystemUIOverlayStyle(
-      SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
-    );
+    final themeProvider = context.watch<ThemeProvider>();
+    final localeProvider = context.watch<LocaleProvider>();
 
     return MaterialApp(
-      title: 'Introduction screen',
+      locale: localeProvider.locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(primarySwatch: Colors.blue, useMaterial3: true),
+
+      darkTheme: ThemeData.dark(),
+      themeMode: themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      home: const OnBoardingPage(),
       routes: {
         '/landingPage': (context) => const LandingPageScreen(),
         '/onBoardingPage': (context) => const OnBoardingPage(),
@@ -139,7 +153,6 @@ class App extends StatelessWidget {
           ),
         );
       },
-      home: const OnBoardingPage(),
     );
   }
 }

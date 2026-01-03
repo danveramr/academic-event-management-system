@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:event_zone/core/colors.dart';
+import 'package:event_zone/l10n/app_localizations.dart';
 import 'package:event_zone/screens/modules/student/student.dart';
 import 'package:event_zone/services/session_service.dart';
 import 'package:event_zone/widgets/drawer.dart';
@@ -658,7 +659,7 @@ class _StudentProfileState extends State<StudentProfile> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Perfil'),
+        title: Text(AppLocalizations.of(context)!.drawerTitle3),
         centerTitle: true,
         actions: [
           IconButton(
@@ -670,7 +671,11 @@ class _StudentProfileState extends State<StudentProfile> {
         ],
         backgroundColor: AppColors.primary,
       ),
-      drawer: const StudentDrawer(),
+      drawer: Builder(
+        builder: (context) {
+          return StudentDrawer();
+        },
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

@@ -1,3 +1,4 @@
+import 'package:event_zone/l10n/app_localizations.dart';
 import 'package:event_zone/services/session_service.dart';
 import 'package:flutter/material.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
@@ -47,22 +48,22 @@ class _StudentDrawerState extends State<StudentDrawer> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
             Icon(Icons.logout),
             SizedBox(width: 8),
-            Text('Cerrar sesión'),
+            Text(AppLocalizations.of(context)!.drawerTitle5),
           ],
         ),
-        content: const Text('¿Estás seguro que quieres cerrar la sesión?'),
+        content: Text(AppLocalizations.of(context)!.logoutConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: Text(AppLocalizations.of(context)!.cancel),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirmar'),
+            child: Text(AppLocalizations.of(context)!.confirm),
           ),
         ],
       ),
@@ -81,6 +82,11 @@ class _StudentDrawerState extends State<StudentDrawer> {
     if (loading) {
       return const Drawer(child: Center(child: CircularProgressIndicator()));
     }
+    final l10n = AppLocalizations.of(context);
+
+    if (l10n == null) {
+      return const Drawer(child: Center(child: CircularProgressIndicator()));
+    }
 
     return Drawer(
       width: 250,
@@ -89,7 +95,7 @@ class _StudentDrawerState extends State<StudentDrawer> {
           children: [
             ListTile(
               leading: const Icon(Icons.home),
-              title: const Text('Inicio'),
+              title: Text(l10n.drawerTitle1),
               onTap: () => Navigator.pushNamed(context, '/studentModule'),
             ),
 
@@ -97,13 +103,15 @@ class _StudentDrawerState extends State<StudentDrawer> {
             if (rol == 2 || rol == 3)
               ListTile(
                 leading: const Icon(Icons.add),
-                title: const Text('Crear evento'),
+                title: Text(l10n.drawerTitle6),
                 onTap: () => Navigator.pushNamed(context, '/createEvents'),
               ),
 
             ListTile(
               leading: const Icon(Icons.event),
-              title: const Text('Mis Eventos'),
+              title: rol == 1
+                  ? Text(l10n.drawerTitle2)
+                  : Text(l10n.drawerTitle7),
               onTap: () => Navigator.pushNamed(
                 context,
                 rol == 1 ? '/studentEvents' : '/organizerEvents',
@@ -112,13 +120,13 @@ class _StudentDrawerState extends State<StudentDrawer> {
 
             ListTile(
               leading: const Icon(Icons.person),
-              title: const Text('Perfil'),
+              title: Text(l10n.drawerTitle3),
               onTap: () => Navigator.pushNamed(context, '/studentProfile'),
             ),
 
             ListTile(
               leading: const Icon(Icons.settings),
-              title: const Text('Configuración'),
+              title: Text(l10n.drawerTitle4),
               onTap: () => Navigator.pushNamed(context, '/studentConfig'),
             ),
 
@@ -126,7 +134,7 @@ class _StudentDrawerState extends State<StudentDrawer> {
 
             ListTile(
               leading: const Icon(Icons.logout),
-              title: const Text('Cerrar sesión'),
+              title: Text(l10n.drawerTitle5),
               onTap: () => _confirmLogout(context),
             ),
 
