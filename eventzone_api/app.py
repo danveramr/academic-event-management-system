@@ -1,5 +1,5 @@
 from pathlib import Path
-from flask import Flask, request, jsonify, send_file
+from flask import Flask, Response, request, jsonify, send_file
 import mysql.connector
 import io
 from config import db_config
@@ -781,6 +781,7 @@ def registrar_imagen(usuario_id):
         cursor.close()
         conn.close()
 
+
 @app.route('/getProfileImage', methods=['GET'])
 @token_required
 def get_profile_image(usuario_id):
@@ -816,24 +817,10 @@ def get_profile_image(usuario_id):
 
 
 @app.route('/eventImage/<int:evento_id>', methods=['GET'])
-@token_required
-def get_event_image(usuario_id, evento_id):
-    """
-    Retorna la imagen asociada a un evento en base64 si el usuario está inscrito en el evento.
-    """
+def get_event_image(evento_id):
     try:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
-
-        # Verificar que el usuario esté inscrito en el evento
-        cursor.execute(
-            "SELECT 1 FROM inscripciones_evento WHERE usuario_id = %s AND evento_id = %s",
-            (usuario_id, evento_id),
-        )
-        inscrito = cursor.fetchone()
-
-        if not inscrito:
-            return jsonify({'error': 'No inscrito en el evento'}), 403
 
         # Obtener la última foto del evento (por fecha_subida o id_foto)
         cursor.execute(
@@ -909,62 +896,185 @@ def mark_notifications_as_read(usuario_id):
 @token_required
 def create_event(user_id):
     try:
-        data = request.get_json()
+        nombre = request.form.get('nombre')
+        descripcion = request.form.get('descripcion')
+        categoria = request.form.get('categoria')
+        fecha_str = request.form.get('fecha')
+        hora_str = request.form.get('hora')
+        lugar = request.form.get('lugar')
 
-        # Campos obligatorios
-        required_fields = ['nombre', 'categoria', 'fecha', 'hora', 'lugar']
-        for field in required_fields:
-            if field not in data or not data[field]:
-                return jsonify({'error': f'Campo {field} es obligatorio'}), 400
+        # Validación
+        if not all([nombre, descripcion, categoria, fecha_str, hora_str, lugar]):
+            return jsonify({'error': 'Campos obligatorios faltantes'}), 400
 
-        # Optional
-        descripcion = data.get('descripcion', None)
-
-        # Convertir fecha y hora a tipos de Python
         try:
-            fecha = datetime.strptime(data['fecha'], '%Y-%m-%d').date()
-            hora = datetime.strptime(data['hora'], '%H:%M:%S').time()
+            fecha = datetime.strptime(fecha_str, '%Y-%m-%d').date()
+            hora = datetime.strptime(hora_str, '%H:%M').time()
         except ValueError:
             return jsonify({'error': 'Formato de fecha u hora inválido'}), 400
 
         conn = get_db_connection()
         cursor = conn.cursor()
 
-        sql = """
+        cursor.execute("""
             INSERT INTO eventos (nombre, descripcion, categoria, fecha, hora, lugar, id_organizador)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
-        """
-        cursor.execute(sql, (
-            data['nombre'],
+        """, (
+            nombre,
             descripcion,
-            data['categoria'],
+            categoria,
             fecha,
             hora,
-            data['lugar'],
+            lugar,
             user_id
         ))
-        conn.commit()
 
-        # Obtener el id generado
         evento_id = cursor.lastrowid
 
-        cursor.close()
-        conn.close()
+        # Imagen (opcional)
+        if 'imagen' in request.files:
+            imagen = request.files['imagen']
+            imagen_bytes = imagen.read()
+            mimetype = imagen.mimetype
+
+            cursor.execute("""
+                INSERT INTO foto_evento (evento_id, imagen, mimetype)
+                VALUES (%s, %s, %s)
+            """, (evento_id, imagen_bytes, mimetype))
+
+        conn.commit()
 
         return jsonify({
             'id_evento': evento_id,
-            'nombre': data['nombre'],
-            'descripcion': descripcion,
-            'categoria': data['categoria'],
-            'fecha': data['fecha'],
-            'hora': data['hora'],
-            'lugar': data['lugar'],
-            'id_organizador': user_id
+            'message': 'Evento creado correctamente'
         }), 201
 
     except Exception as e:
         print(f"Error creando evento: {e}")
         return jsonify({'error': 'Error interno del servidor'}), 500
+
+    finally:
+        cursor.close()
+        conn.close()
+
+@app.route('/fetchOrganizerEvents', methods=['GET'])
+@token_required
+def organizer_events(user_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT * FROM eventos WHERE id_organizador = %s
+        """, (user_id,))
+
+        rows = cursor.fetchall()
+
+        events = []
+        for r in rows:
+            events.append({
+                'id_evento': r['id_evento'],
+                'nombre': r['nombre'],
+                'descripcion': r['descripcion'],
+                'categoria': r['categoria'],
+                'fecha': r['fecha'].isoformat() if r['fecha'] else None,
+                'hora': format_time(r['hora']),
+                'lugar': r['lugar'],
+                'id_organizador': r['id_organizador'],
+            })
+
+        return jsonify({'events': events}), 200
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+    except Exception as e:
+        print(f"Error creando evento: {e}")
+        return jsonify({'error': 'Error interno del servidor'}), 500
+
+    finally:
+        cursor.close()
+        conn.close()
+
+@app.route('/fetchAssistants', methods=['GET'])
+@token_required
+def fetch_assistants(user_id):
+    try:
+        event_id = request.args.get('event_id')
+
+        if not event_id:
+            return jsonify({'error': 'event_id es obligatorio'}), 400
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT 
+                u.id,
+                u.nombre,
+                u.apellidoP,
+                u.apellidoM,
+                u.boleta
+            FROM inscripciones_evento i
+            JOIN usuarios u ON i.usuario_id = u.id
+            WHERE i.evento_id = %s
+        """, (event_id,))
+
+        rows = cursor.fetchall()
+
+        cursor.close()
+        conn.close()
+
+        if not rows:
+            return jsonify({'assistants': []}), 200
+
+        assistants = []
+        for r in rows:
+            assistants.append({
+                'id': r['id'],
+                'nombre': r['nombre'],
+                'apellidoP': r['apellidoP'],
+                'apellidoM': r['apellidoM'],
+                'boleta': r['boleta'],
+            })
+
+        return jsonify({'assistants': assistants}), 200
+
+    except Exception as e:
+        print(f"Error obteniendo asistentes: {e}")
+        return jsonify({'error': 'Error interno del servidor'}), 500
+
+from flask import Response, jsonify
+
+@app.route('/assistantImage/<int:usuario_id>', methods=['GET'])
+def get_assistant_image(usuario_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT imagen, mimetype
+            FROM foto_perfil
+            WHERE usuario_id = %s
+        """, (usuario_id,))
+
+        row = cursor.fetchone()
+
+        cursor.close()
+        conn.close()
+
+        if not row:
+            return '', 404
+
+        return Response(
+            row['imagen'],
+            mimetype=row['mimetype']
+        )
+
+    except Exception as e:
+        print(e)
+        return '', 500
 
 if __name__ == "__main__":
     app.run(debug=True)

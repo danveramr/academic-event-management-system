@@ -1,10 +1,13 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:event_zone/core/colors.dart';
 import 'package:event_zone/screens/modules/student/student.dart';
 import 'package:event_zone/services/session_service.dart';
+import 'package:event_zone/widgets/drawer.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 class CreateEvents extends StatefulWidget {
   const CreateEvents({super.key});
@@ -25,6 +28,11 @@ class _CreateEventsState extends State<CreateEvents> {
   String? _place;
   DateTime? _fecha;
   TimeOfDay? _hora;
+  final picker = ImagePicker();
+  XFile? imagen;
+
+  ImageProvider? profileImageProvider;
+  bool isLoadingImage = true;
 
   @override
   void initState() {
@@ -86,31 +94,40 @@ class _CreateEventsState extends State<CreateEvents> {
         _fecha == null ||
         _hora == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor completa todos los campos')),
+        const SnackBar(content: Text('Completa todos los campos')),
       );
       return;
     }
 
-    final url = Uri.parse(
-      'http://10.0.2.2:5000/createEvent',
-    ); // Cambia por tu endpoint
-    final payload = buildPayload();
+    final uri = Uri.parse('http://10.0.2.2:5000/createEvent');
+
+    final request = http.MultipartRequest('POST', uri);
+    request.headers['Authorization'] = 'Bearer $token';
+
+    // Campos de texto
+    request.fields['nombre'] = _nombreController.text;
+    request.fields['descripcion'] = _descripcionController.text;
+    request.fields['categoria'] = _categoria.toString();
+    request.fields['fecha'] = _fecha!.toIso8601String().split('T')[0];
+    request.fields['hora'] =
+        '${_hora!.hour.toString().padLeft(2, '0')}:${_hora!.minute.toString().padLeft(2, '0')}';
+    request.fields['lugar'] = _place!;
+
+    // Imagen (opcional)
+    if (imagen != null) {
+      request.files.add(
+        await http.MultipartFile.fromPath('imagen', imagen!.path),
+      );
+    }
 
     try {
-      final response = await http.post(
-        url,
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode(payload),
-      );
+      final response = await request.send();
 
-      if (response.statusCode == 201 || response.statusCode == 200) {
+      if (response.statusCode == 201) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Evento creado correctamente')),
         );
-        Navigator.pop(context); // Volver atrás
+        Navigator.pop(context);
       } else if (response.statusCode == 401) {
         await SessionService.clear();
         Navigator.pushReplacementNamed(context, '/login');
@@ -123,7 +140,7 @@ class _CreateEventsState extends State<CreateEvents> {
       debugPrint('Error creando evento: $e');
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Error al crear el evento')));
+      ).showSnackBar(const SnackBar(content: Text('Error al crear evento')));
     }
   }
 
@@ -151,6 +168,50 @@ class _CreateEventsState extends State<CreateEvents> {
                     (v == null || v.isEmpty) ? 'Obligatorio' : null,
               ),
               const SizedBox(height: 12),
+              Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: double.infinity,
+                      height: MediaQuery.of(context)!.size.height * 0.4,
+                      color: AppColors.filter,
+                      child: profileImageProvider != null
+                          ? Image(
+                              image: profileImageProvider!,
+                              fit: BoxFit.cover,
+                            )
+                          : const Center(child: Icon(Icons.image, size: 60)),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 8,
+                    right: 8,
+                    child: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: Colors.blue,
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(Icons.add, color: Colors.white),
+                        onPressed: () async {
+                          final picked = await picker.pickImage(
+                            source: ImageSource.gallery,
+                          );
+                          if (picked != null) {
+                            setState(() {
+                              imagen = picked;
+                              profileImageProvider = FileImage(
+                                File(picked.path),
+                              );
+                              isLoadingImage = false;
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
 
               // Descripción
               TextFormField(
@@ -241,6 +302,11 @@ class _CreateEventsState extends State<CreateEvents> {
         ),
       ),
       backgroundColor: AppColors.primary,
+      drawer: Builder(
+        builder: (context) {
+          return StudentDrawer();
+        },
+      ),
     );
   }
 }

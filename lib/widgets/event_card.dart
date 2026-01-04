@@ -20,13 +20,13 @@ class EventCard extends StatefulWidget {
 
   const EventCard({
     super.key,
+    required this.idEvent,
     required this.nameEvent,
     required this.description,
     required this.date,
     required this.hour,
     required this.place,
     required this.organizer,
-    required this.idEvent,
     required this.onNotificationChanged,
   });
 
@@ -83,7 +83,7 @@ class _EventCardState extends State<EventCard> {
   @override
   void initState() {
     super.initState();
-    _loadEventImage();
+    //_loadEventImage();
   }
 
   Future<void> _loadEventImage() async {
@@ -244,18 +244,18 @@ class _EventCardState extends State<EventCard> {
                       padding: const EdgeInsets.all(16.0),
                       child: Column(
                         children: [
-                          _loadingImage
-                              ? const Center(child: CircularProgressIndicator())
-                              : (_imageBytes != null
-                                    ? SizedBox(
-                                        width: 200,
-                                        height: 200,
-                                        child: Image.memory(
-                                          _imageBytes!,
-                                          //fit: BoxFit.cover,
-                                        ),
-                                      )
-                                    : Image.asset('assets/images/Logo.png')),
+                          Image.network(
+                            'http://10.0.2.2:5000/eventImage/${widget.idEvent}',
+                            fit: BoxFit
+                                .cover, // opcional, ajusta cómo se muestra la imagen
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Icon(
+                                Icons.image_not_supported,
+                                size: 50,
+                              );
+                            },
+                          ),
+
                           SizedBox(height: 20),
                           Divider(color: Colors.black),
                           SizedBox(

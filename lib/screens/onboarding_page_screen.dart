@@ -1,3 +1,4 @@
+import 'package:event_zone/core/colors.dart';
 import 'package:event_zone/screens/landing_page_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -31,13 +32,13 @@ class OnBoardingPageState extends State<OnBoardingPage> {
       titleTextStyle: TextStyle(fontSize: 28.0, fontWeight: FontWeight.w700),
       bodyTextStyle: bodyStyle,
       bodyPadding: EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 16.0),
-      pageColor: Colors.white,
+      pageColor: AppColors.primary,
       imagePadding: EdgeInsets.zero,
     );
 
     return IntroductionScreen(
       key: introKey,
-      globalBackgroundColor: Colors.white,
+      globalBackgroundColor: AppColors.primary,
       allowImplicitScrolling: true,
       autoScrollDuration: 5000,
       infiniteAutoScroll: false,
@@ -141,7 +142,7 @@ class OnBoardingPageState extends State<OnBoardingPage> {
         activeShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(25.0)),
         ),
-        activeColor: Color.fromARGB(255, 75, 175, 224),
+        activeColor: AppColors.button,
       ),
     );
   }
