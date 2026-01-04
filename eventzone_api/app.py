@@ -1076,6 +1076,146 @@ def get_assistant_image(usuario_id):
         print(e)
         return '', 500
 
+
+
+from flask import request, jsonify
+from datetime import datetime, timedelta
+import hmac, hashlib, json, time
+
+QR_SECRET = b"CLAVE_SUPER_SECRETA_DEL_BACKEND"
+QR_EXP_SECONDS = 60  # 1 minuto
+
+@app.route('/generateQr', methods=['POST'])
+@token_required
+def generate_qr(user_id):
+    data = request.get_json()
+    evento_id = data.get('evento_id')
+
+    if not evento_id:
+        return jsonify({'error': 'evento_id requerido'}), 400
+
+    payload = {
+        'uid': user_id,
+        'eid': evento_id,
+        'exp': int(time.time()) + QR_EXP_SECONDS
+    }
+
+    payload_str = json.dumps(payload, separators=(',', ':'))
+
+    signature = hmac.new(
+        QR_SECRET,
+        payload_str.encode(),
+        hashlib.sha256
+    ).hexdigest()
+
+    payload['sig'] = signature
+
+    return jsonify(payload), 200
+
+@app.route('/validateQr', methods=['POST'])
+def validate_qr():
+    data = request.get_json()
+
+    sig = data.pop('sig', None)
+    if not sig:
+        return jsonify({'valid': False, 'error': 'Firma faltante'}), 400
+
+    payload_str = json.dumps(data, separators=(',', ':'))
+
+    expected_sig = hmac.new(
+        QR_SECRET,
+        payload_str.encode(),
+        hashlib.sha256
+    ).hexdigest()
+
+    if not hmac.compare_digest(sig, expected_sig):
+        return jsonify({'valid': False, 'error': 'Firma inválida'}), 401
+
+    if data['exp'] < int(time.time()):
+        return jsonify({'valid': False, 'error': 'QR expirado'}), 401
+
+    return jsonify({
+        'valid': True,
+        'usuario_id': data['uid'],
+        'evento_id': data['eid']
+    }), 200
+
+@app.route('/cancelRegistration/<int:evento_id>', methods=['DELETE'])
+@token_required
+def cancel_registration(user_id, evento_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            DELETE FROM inscripciones_evento
+            WHERE usuario_id = %s AND evento_id = %s
+        """, (user_id, evento_id))
+
+        if cursor.rowcount == 0:
+            conn.close()
+            return jsonify({'message': 'No había registro para eliminar'}), 404
+
+        conn.commit()
+        cursor.close()
+        conn.close()
+
+        return jsonify({'message': 'Registro cancelado correctamente'}), 200
+
+    except Exception as e:
+        print(f"Error cancelando registro: {e}")
+        return jsonify({'error': 'Error interno del servidor'}), 500
+
+@app.route('/updateEvent/<int:evento_id>', methods=['PUT'])
+@token_required
+def update_event(user_id, evento_id):
+    try:
+        data = request.get_json()
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        # Verificar que el evento pertenece al usuario
+        cursor.execute("""
+            SELECT id_evento FROM eventos
+            WHERE id_evento = %s AND id_organizador = %s
+        """, (evento_id, user_id))
+
+        if not cursor.fetchone():
+            return jsonify({'error': 'No autorizado'}), 403
+
+        cursor.execute("""
+            UPDATE eventos
+            SET nombre = %s,
+                descripcion = %s,
+                lugar = %s,
+                categoria = %s,
+                fecha = %s,
+                hora = %s
+            WHERE id_evento = %s
+        """, (
+            data.get('nombre'),
+            data.get('descripcion'),
+            data.get('lugar'),
+            data.get('categoria'),
+            data.get('fecha'),
+            data.get('hora'),
+            evento_id,
+        ))
+
+        conn.commit()
+
+        return jsonify({'message': 'Evento actualizado'}), 200
+
+    except Exception as e:
+        print(f"Error update_event: {e}")
+        return jsonify({'error': 'Error interno'}), 500
+    finally:
+        cursor.close()
+        conn.close()
+
+
+
 if __name__ == "__main__":
     app.run(debug=True)
 

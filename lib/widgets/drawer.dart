@@ -42,27 +42,25 @@ class _StudentDrawerState extends State<StudentDrawer> {
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
-    Navigator.of(context).pop(); // cerrar drawer
-
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Row(
           children: [
-            Icon(Icons.logout),
-            SizedBox(width: 8),
+            const Icon(Icons.logout),
+            const SizedBox(width: 8),
             Text(AppLocalizations.of(context)!.drawerTitle5),
           ],
         ),
         content: Text(AppLocalizations.of(context)!.logoutConfirm),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(AppLocalizations.of(context)!.cancel),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(AppLocalizations.of(context)!.confirm),
           ),
         ],
@@ -71,9 +69,13 @@ class _StudentDrawerState extends State<StudentDrawer> {
 
     if (confirmed == true) {
       await SessionService.clear();
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/landingPage');
-      }
+      if (!mounted) return;
+
+      // CIERRA drawer + limpia toda la navegación
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).pushNamedAndRemoveUntil('/landingPage', (_) => false);
     }
   }
 

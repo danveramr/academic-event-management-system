@@ -7,6 +7,7 @@ import 'package:event_zone/widgets/event_card.dart';
 import 'package:event_zone/widgets/searchbar.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:jwt_decoder/jwt_decoder.dart';
 
 final List<String> eventInterests = [
   '📚 Académicos',
@@ -49,7 +50,8 @@ class _StudentModuleState extends State<StudentModule> {
   bool noEvents = false;
 
   String? token;
-
+  int? rol;
+  int? usuarioId;
   int unreadNotifications = 0;
 
   @override
@@ -62,6 +64,27 @@ class _StudentModuleState extends State<StudentModule> {
     token = await SessionService.token;
     await fetchEvents();
     await _fetchUnreadNotifications();
+    _loadSession();
+  }
+
+  Future<void> _loadSession() async {
+    final token = await SessionService.token;
+
+    if (token == null || JwtDecoder.isExpired(token)) {
+      await SessionService.clear();
+      if (mounted) {
+        Navigator.pushReplacementNamed(context, '/login');
+      }
+      return;
+    }
+
+    final decoded = JwtDecoder.decode(token);
+
+    setState(() {
+      usuarioId = decoded['usuario_id'];
+      rol = decoded['rol'];
+      loading = false;
+    });
   }
 
   // ===================== EVENTS =====================
@@ -218,12 +241,13 @@ class _StudentModuleState extends State<StudentModule> {
                 title: Text(AppLocalizations.of(context)!.homeTitle),
                 centerTitle: true,
                 actions: [
-                  IconButton(
-                    icon: const Icon(Icons.qr_code),
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/QR_scanner');
-                    },
-                  ),
+                  if (rol == 2)
+                    IconButton(
+                      icon: const Icon(Icons.qr_code),
+                      onPressed: () {
+                        Navigator.pushNamed(context, '/QR_scanner');
+                      },
+                    ),
                   IconButton(
                     icon: notificationIconWithBadge(unreadNotifications),
                     onPressed: () async {

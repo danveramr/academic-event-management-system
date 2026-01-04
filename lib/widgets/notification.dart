@@ -7,11 +7,13 @@ class Notification2 extends StatelessWidget {
     required this.title,
     this.description,
     this.createdAt,
+    this.formattedDate,
   });
 
   final String title;
   final String? description;
   final DateTime? createdAt;
+  final String? formattedDate;
 
   String _formatTime(DateTime? dt) {
     if (dt == null) return '';
@@ -40,7 +42,13 @@ class Notification2 extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             subtitle: description != null ? Text(description!) : null,
-            trailing: Text(_formatTime(createdAt)),
+            trailing: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(formattedDate ?? '01/01/2026'),
+                Text(_formatTime(createdAt)),
+              ],
+            ),
           ),
         ),
       ),

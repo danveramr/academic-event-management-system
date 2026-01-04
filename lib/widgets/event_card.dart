@@ -208,7 +208,7 @@ class _EventCardState extends State<EventCard> {
       padding: const EdgeInsets.all(24.0),
       child: Container(
         decoration: BoxDecoration(
-          color: getRandomPresetColor(),
+          color: getPresetColorFromId(widget.idEvent),
           borderRadius: BorderRadius.circular(25),
           border: Border.all(
             color: Colors.black, // color del contorno
@@ -396,13 +396,13 @@ class _EventCardState extends State<EventCard> {
   }
 }
 
-Color getRandomPresetColor() {
-  final random = Random();
-  final base = 150; // mínimo para tonos suaves
+Color getPresetColorFromId(int id) {
+  final random = Random(id); // 👈 semilla fija
+  const base = 150;
 
   return Color.fromARGB(
     255,
-    base + random.nextInt(105), // 150–255
+    base + random.nextInt(105),
     base + random.nextInt(105),
     base + random.nextInt(105),
   );

@@ -527,7 +527,7 @@ class _StudentProfileState extends State<StudentProfile> {
 
       if (response.statusCode == 201) {
         debugPrint('Imagen subida correctamente');
-        setState(() {});
+        await _fetchProfileImage(); // 👈 ESTO es lo que faltaba
       } else if (response.statusCode == 401) {
         await SessionService.clear();
         Navigator.pushReplacementNamed(context, '/login');
@@ -746,6 +746,8 @@ class _StudentProfileState extends State<StudentProfile> {
                 spacing: 12,
                 runSpacing: 12,
                 children: userInterests.map((interest) {
+                  final interestId = eventInterestsMap[interest] ?? 0;
+
                   return Container(
                     height: MediaQuery.of(context).size.height * 0.08,
                     padding: const EdgeInsets.symmetric(
@@ -753,23 +755,21 @@ class _StudentProfileState extends State<StudentProfile> {
                       vertical: 8,
                     ),
                     constraints: BoxConstraints(
-                      // Limita el ancho máximo del "chip" (ajusta el 0.45 a lo que quieras)
                       maxWidth: MediaQuery.of(context).size.width * 0.4,
                     ),
                     decoration: BoxDecoration(
-                      color: getRandomPresetColor(),
+                      color: getPresetColorFromId(interestId),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Expanded(
-                          // importante: permite que Text use el espacio limitado y haga wrap
                           child: Text(
                             interest,
                             softWrap: true,
                             overflow: TextOverflow.visible,
-                            style: TextStyle(fontSize: 12),
+                            style: const TextStyle(fontSize: 12),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -778,7 +778,6 @@ class _StudentProfileState extends State<StudentProfile> {
                             onDeleteInterest(interest);
                             setState(() {});
                           },
-                          //setState(() => userInterests.remove(interest)),
                           child: const Icon(Icons.close, size: 16),
                         ),
                       ],
@@ -813,13 +812,13 @@ class _StudentProfileState extends State<StudentProfile> {
   }
 }
 
-Color getRandomPresetColor() {
-  final random = Random();
-  final base = 150; // mínimo para tonos suaves
+Color getPresetColorFromId(int id) {
+  final random = Random(id); // 👈 semilla fija
+  const base = 150;
 
   return Color.fromARGB(
     255,
-    base + random.nextInt(105), // 150–255
+    base + random.nextInt(105),
     base + random.nextInt(105),
     base + random.nextInt(105),
   );

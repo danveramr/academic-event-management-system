@@ -101,13 +101,22 @@ class _StudentNotificationsState extends State<StudentNotifications> {
                 if (index < notifications.length) {
                   final n = notifications[index];
                   DateTime? dt;
+                  String? formattedDate;
+
                   if (n['created_at'] != null) {
                     dt = DateTime.tryParse(n['created_at']);
+                    if (dt != null) {
+                      formattedDate =
+                          '${dt.day.toString().padLeft(2, '0')}/'
+                          '${dt.month.toString().padLeft(2, '0')}/'
+                          '${dt.year}';
+                    }
                   }
                   return Notification2(
                     title: n['titulo'] ?? '',
                     description: n['descripcion'],
                     createdAt: dt,
+                    formattedDate: formattedDate,
                   );
                 }
 

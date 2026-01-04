@@ -26,6 +26,12 @@ class _StudentEventsState extends State<StudentEvents> {
     _loadEvents();
   }
 
+  void _removeEvent(int idEvento) {
+    setState(() {
+      events.removeWhere((e) => e['evento_id'] == idEvento);
+    });
+  }
+
   Future<void> _loadEvents() async {
     token = await SessionService.token;
 
@@ -118,6 +124,7 @@ class _StudentEventsState extends State<StudentEvents> {
                           date: dt,
                           hour: time,
                           place: n['lugar'],
+                          onDeleted: _removeEvent, // 👈 CLAVE
                         );
                       }
 
