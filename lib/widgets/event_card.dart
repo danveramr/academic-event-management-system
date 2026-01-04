@@ -17,6 +17,7 @@ class EventCard extends StatefulWidget {
   final String place;
   final String organizer;
   final VoidCallback onNotificationChanged;
+  final void Function(int idEvent)? onEventRegistered;
 
   const EventCard({
     super.key,
@@ -28,6 +29,7 @@ class EventCard extends StatefulWidget {
     required this.place,
     required this.organizer,
     required this.onNotificationChanged,
+    this.onEventRegistered,
   });
 
   @override
@@ -77,6 +79,68 @@ class _EventCardState extends State<EventCard> {
       }
     } catch (e) {
       debugPrint('Error en generateNotification: $e');
+    }
+  }
+
+  Future<bool> confirmRegister(BuildContext context, String nameEvent) async {
+    // Cerrar el drawer primero para que el diálogo se muestre limpio en el centro
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false, // modal: no se cierra tocando fuera
+      builder: (context) {
+        return AlertDialog(
+          title: Row(
+            children: const [
+              Icon(Icons.check_circle_outline, color: Colors.green),
+              SizedBox(width: 8),
+              Text('Confirmación de registro', style: TextStyle(fontSize: 18)),
+            ],
+          ),
+          content: Text.rich(
+            TextSpan(
+              text: 'Estás a punto de registrarte al evento ',
+              children: [
+                TextSpan(
+                  text: '"$nameEvent"',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                TextSpan(text: '. Se te añadirá a la lista de asistencia.'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (widget.onEventRegistered != null) {
+                  widget.onEventRegistered!(widget.idEvent);
+                }
+
+                Navigator.of(context).pop(true);
+              },
+              child: const Text('Confirmar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      // Aquí pones tu lógica de logout: limpiar tokens, cerrar sesión en backend, etc.
+      // Ejemplo: Navigator.pushReplacementNamed(context, '/login');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Registro exitoso.')));
+      return true;
+    } else {
+      // Canceló
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Cancelado')));
+      return false;
     }
   }
 
@@ -406,60 +470,4 @@ Color getPresetColorFromId(int id) {
     base + random.nextInt(105),
     base + random.nextInt(105),
   );
-}
-
-Future<bool> confirmRegister(BuildContext context, String nameEvent) async {
-  // Cerrar el drawer primero para que el diálogo se muestre limpio en el centro
-  final confirmed = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false, // modal: no se cierra tocando fuera
-    builder: (context) {
-      return AlertDialog(
-        title: Row(
-          children: const [
-            Icon(Icons.check_circle_outline, color: Colors.green),
-            SizedBox(width: 8),
-            Text('Confirmación de registro', style: TextStyle(fontSize: 18)),
-          ],
-        ),
-        content: Text.rich(
-          TextSpan(
-            text: 'Estás a punto de registrarte al evento ',
-            children: [
-              TextSpan(
-                text: '"$nameEvent"',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              TextSpan(text: '. Se te añadirá a la lista de asistencia.'),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Confirmar'),
-          ),
-        ],
-      );
-    },
-  );
-
-  if (confirmed == true) {
-    // Aquí pones tu lógica de logout: limpiar tokens, cerrar sesión en backend, etc.
-    // Ejemplo: Navigator.pushReplacementNamed(context, '/login');
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Registro exitoso.')));
-    return true;
-  } else {
-    // Canceló
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Cancelado')));
-    return false;
-  }
 }

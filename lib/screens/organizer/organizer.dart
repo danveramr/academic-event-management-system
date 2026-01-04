@@ -121,14 +121,17 @@ class _OrganizerEventsState extends State<OrganizerEvents> {
 
                             children: [
                               IconButton(
-                                onPressed: () {
-                                  Navigator.push(
+                                onPressed: () async {
+                                  final result = await Navigator.push<bool>(
                                     context,
                                     MaterialPageRoute(
                                       builder: (_) =>
                                           ViewEventScreen(event: event),
                                     ),
                                   );
+                                  if (result == true && mounted) {
+                                    _fetchOrganizerEvents(); // 👈 recarga eventos
+                                  }
                                 },
                                 icon: Icon(Icons.visibility),
                               ),

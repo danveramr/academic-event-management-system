@@ -311,6 +311,21 @@ class _StudentModuleState extends State<StudentModule> {
                       place: e["lugar"],
                       organizer: e["id_organizador"].toString(),
                       onNotificationChanged: refreshUnreadNotifications,
+                      onEventRegistered: (idEvent) {
+                        // ⚡️ Filtrar la lista y refrescar UI
+                        setState(() {
+                          events.removeWhere(
+                            (ev) => ev["id_evento"] == idEvent,
+                          );
+                          filteredEvents = events.where((e) {
+                            final name = (e["nombre"] ?? '')
+                                .toString()
+                                .toLowerCase();
+                            final q = currentQuery.toLowerCase();
+                            return name.contains(q);
+                          }).toList();
+                        });
+                      },
                     );
                   }, childCount: filteredEvents.length),
                 ),

@@ -403,8 +403,8 @@ def show_events(usuario_id):
     try:
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)  # devuelve filas como dict
-        cursor.execute(
-            """SELECT 
+        cursor.execute("""
+            SELECT 
                 e.id_evento,
                 e.nombre,
                 e.descripcion,
@@ -418,9 +418,10 @@ def show_events(usuario_id):
                 ON e.id_evento = r.evento_id
                 AND r.usuario_id = %s
             WHERE r.evento_id IS NULL
+            AND e.estado = 'activo'  -- 👈 solo eventos activos
             ORDER BY e.fecha, e.hora;
-            """,(usuario_id,))
-        rows = cursor.fetchall()  # lista de dicts
+        """, (usuario_id,))
+        rows = cursor.fetchall()
 
         if not rows:
             return jsonify({'events': [], 'message': 'No se encontraron eventos'}), 204
@@ -711,8 +712,10 @@ def loadEvents(usuario_id):
             FROM inscripciones_evento ie
             JOIN eventos e ON ie.evento_id = e.id_evento
             WHERE ie.usuario_id = %s
+            AND e.estado = 'activo'  -- 👈 solo eventos activos
             ORDER BY ie.fecha_registro DESC
         """, (usuario_id,))
+
 
         rows = cursor.fetchall()
 
@@ -965,7 +968,7 @@ def organizer_events(user_id):
         cursor = conn.cursor(dictionary=True)
 
         cursor.execute("""
-            SELECT * FROM eventos WHERE id_organizador = %s
+            SELECT * FROM eventos WHERE id_organizador = %s AND estado = 'activo'
         """, (user_id,))
 
         rows = cursor.fetchall()
@@ -1168,51 +1171,110 @@ def cancel_registration(user_id, evento_id):
 
 @app.route('/updateEvent/<int:evento_id>', methods=['PUT'])
 @token_required
-def update_event(user_id, evento_id):
+def edit_event(usuario_id, evento_id):
     try:
         data = request.get_json()
+        nombre = data.get('nombre')
+        descripcion = data.get('descripcion')
+        lugar = data.get('lugar')
+        fecha = data.get('fecha')
+        hora = data.get('hora')
+        categoria = data.get('categoria')
 
         conn = get_db_connection()
         cursor = conn.cursor(dictionary=True)
 
-        # Verificar que el evento pertenece al usuario
-        cursor.execute("""
-            SELECT id_evento FROM eventos
-            WHERE id_evento = %s AND id_organizador = %s
-        """, (evento_id, user_id))
-
-        if not cursor.fetchone():
+        # Verificar que sea el organizador
+        cursor.execute("SELECT id_organizador, nombre FROM eventos WHERE id_evento = %s", (evento_id,))
+        event = cursor.fetchone()
+        if not event:
+            return jsonify({'error': 'Evento no encontrado'}), 404
+        if event['id_organizador'] != usuario_id:
             return jsonify({'error': 'No autorizado'}), 403
 
-        cursor.execute("""
+        # Actualizar evento
+        cursor.execute(
+            """
             UPDATE eventos
-            SET nombre = %s,
-                descripcion = %s,
-                lugar = %s,
-                categoria = %s,
-                fecha = %s,
-                hora = %s
-            WHERE id_evento = %s
-        """, (
-            data.get('nombre'),
-            data.get('descripcion'),
-            data.get('lugar'),
-            data.get('categoria'),
-            data.get('fecha'),
-            data.get('hora'),
-            evento_id,
-        ))
+            SET nombre=%s, descripcion=%s, lugar=%s, fecha=%s, hora=%s, categoria=%s
+            WHERE id_evento=%s
+            """,
+            (nombre, descripcion, lugar, fecha, hora, categoria, evento_id)
+        )
+
+        # Obtener usuarios inscritos
+        cursor.execute("SELECT usuario_id FROM inscripciones_evento WHERE evento_id = %s", (evento_id,))
+        inscritos = cursor.fetchall()
+
+        # Enviar notificaciones de actualización
+        for u in inscritos:
+            cursor.execute(
+                """
+                INSERT INTO notificaciones (usuario_id, titulo, descripcion)
+                VALUES (%s, %s, %s)
+                """,
+                (
+                    u['usuario_id'],
+                    f'Evento actualizado: {nombre}',
+                    'El evento ha sido modificado por el organizador. Revisa los cambios.',
+                )
+            )
 
         conn.commit()
-
-        return jsonify({'message': 'Evento actualizado'}), 200
-
-    except Exception as e:
-        print(f"Error update_event: {e}")
-        return jsonify({'error': 'Error interno'}), 500
-    finally:
         cursor.close()
         conn.close()
+
+        return jsonify({'message': 'Evento actualizado y notificaciones enviadas'}), 200
+
+    except Exception as e:
+        print(f"Error editando evento: {e}")
+        return jsonify({'error': 'Error interno'}), 500
+
+@app.route('/cancelEvent/<int:evento_id>', methods=['PUT'])
+@token_required
+def cancel_event(usuario_id, evento_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        # 1️⃣ Obtener el evento para título y verificar propietario
+        cursor.execute("SELECT nombre, id_organizador FROM eventos WHERE id_evento = %s", (evento_id,))
+        event = cursor.fetchone()
+        if not event:
+            return jsonify({'error': 'Evento no encontrado'}), 404
+        if event['id_organizador'] != usuario_id:
+            return jsonify({'error': 'No autorizado'}), 403
+
+        # 2️⃣ Actualizar estado
+        cursor.execute("UPDATE eventos SET estado = %s WHERE id_evento = %s", ('cancelado', evento_id))
+
+        # 3️⃣ Obtener usuarios inscritos
+        cursor.execute("SELECT usuario_id FROM inscripciones_evento WHERE evento_id = %s", (evento_id,))
+        inscritos = cursor.fetchall()
+
+        # 4️⃣ Insertar notificaciones
+        for u in inscritos:
+            cursor.execute(
+                """
+                INSERT INTO notificaciones (usuario_id, titulo, descripcion)
+                VALUES (%s, %s, %s)
+                """,
+                (
+                    u['usuario_id'],
+                    f'Evento cancelado: {event["nombre"]}',
+                    'El evento ha sido cancelado por el organizador.',
+                )
+            )
+
+        conn.commit()
+        cursor.close()
+        conn.close()
+
+        return jsonify({'message': 'Evento cancelado y notificaciones enviadas'}), 200
+
+    except Exception as e:
+        print(f"Error cancelando evento: {e}")
+        return jsonify({'error': 'Error interno'}), 500
 
 
 

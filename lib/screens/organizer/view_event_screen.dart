@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:event_zone/core/colors.dart';
+import 'package:event_zone/screens/modules/student/student.dart';
 import 'package:event_zone/screens/organizer/assistant_list_screen.dart';
 import 'package:event_zone/services/session_service.dart';
 import 'package:flutter/material.dart';
@@ -16,9 +17,9 @@ class ViewEventScreen extends StatefulWidget {
 }
 
 class _ViewEventScreenState extends State<ViewEventScreen> {
-  late TextEditingController nombreController;
-  late TextEditingController descripcionController;
-  late TextEditingController lugarController;
+  String? nombreController;
+  String? descripcionController;
+  String? lugarController;
 
   DateTime? fecha;
   TimeOfDay? hora;
@@ -30,9 +31,9 @@ class _ViewEventScreenState extends State<ViewEventScreen> {
 
     final e = widget.event;
 
-    nombreController = TextEditingController(text: e['nombre']);
-    descripcionController = TextEditingController(text: e['descripcion'] ?? '');
-    lugarController = TextEditingController(text: e['lugar']);
+    nombreController = e['nombre'];
+    descripcionController = e['descripcion'];
+    lugarController = e['lugar'];
 
     categoria = e['categoria'];
     fecha = DateTime.tryParse(e['fecha']);
@@ -45,11 +46,12 @@ class _ViewEventScreenState extends State<ViewEventScreen> {
 
   @override
   void dispose() {
-    nombreController.dispose();
-    descripcionController.dispose();
-    lugarController.dispose();
     super.dispose();
   }
+
+  final Map<int, String> eventInterestsReverseMap = eventInterestsMap.map(
+    (k, v) => MapEntry(v, k),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -64,26 +66,18 @@ class _ViewEventScreenState extends State<ViewEventScreen> {
         padding: const EdgeInsets.all(16),
         child: ListView(
           children: [
-            TextFormField(
-              controller: nombreController,
-              decoration: const InputDecoration(labelText: 'Nombre'),
-            ),
+            Text('Nombre: $nombreController'),
             const SizedBox(height: 12),
 
-            TextFormField(
-              controller: descripcionController,
-              decoration: const InputDecoration(labelText: 'Descripción'),
-              maxLines: 3,
-            ),
+            Text('Descripción: $descripcionController'),
             const SizedBox(height: 12),
 
-            TextFormField(
-              controller: lugarController,
-              decoration: const InputDecoration(labelText: 'Lugar'),
-            ),
+            Text('Lugar: $lugarController'),
             const SizedBox(height: 12),
 
-            Text('Categoría: $categoria'),
+            Text(
+              'Categoría: ${eventInterestsReverseMap[categoria] ?? 'Desconocida'}',
+            ),
             const SizedBox(height: 12),
 
             Text(
@@ -117,8 +111,70 @@ class _ViewEventScreenState extends State<ViewEventScreen> {
                 backgroundColor: WidgetStateProperty.all(Colors.red),
                 foregroundColor: WidgetStateProperty.all(AppColors.primary),
               ),
-              onPressed: () {
-                // aquí luego llamas al endpoint UPDATE
+              onPressed: () async {
+                // Mostrar alerta de confirmación
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Cancelar evento'),
+                    content: const Text(
+                      '¿Estás seguro que quieres cancelar este evento?',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cancelar'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Confirmar'),
+                      ),
+                    ],
+                  ),
+                );
+
+                if (confirm != true) return;
+
+                // Obtener token
+                final token = await SessionService.token;
+                if (token == null) return;
+
+                final url = Uri.parse(
+                  'http://10.0.2.2:5000/cancelEvent/${widget.event['id_evento']}',
+                );
+
+                try {
+                  final response = await http.put(
+                    url,
+                    headers: {
+                      'Authorization': 'Bearer $token',
+                      'Content-Type': 'application/json',
+                    },
+                    body: jsonEncode({'estado': 'cancelado'}),
+                  );
+
+                  if (response.statusCode == 200) {
+                    if (!mounted) return;
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Evento cancelado correctamente'),
+                      ),
+                    );
+
+                    // Notificar a la pantalla anterior para recargar la lista
+                    Navigator.pop(context, true);
+                  } else {
+                    throw Exception('Error cancelando evento');
+                  }
+                } catch (e) {
+                  debugPrint('Error cancelEvent: $e');
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Error al cancelar el evento'),
+                    ),
+                  );
+                }
               },
               child: const Text('Cancelar evento'),
             ),
