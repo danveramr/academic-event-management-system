@@ -137,6 +137,9 @@ def enviar_token():
 
     if tipo == 'recuperacion':
         tipo_maped = 'reset_password'
+    else:
+            tipo_maped = 'registro'
+
 
     try:
         conn = get_db_connection()
