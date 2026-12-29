@@ -1,4 +1,4 @@
-# EventZone | Academic Event Management System
+# EventZone · Academic Event Management System
 
 ## Overview
 
